@@ -57,8 +57,49 @@ export function ResultSheet({
     }
   };
 
+  const resultActions = (
+    <div className="space-y-2">
+      <Button
+        label={saved ? 'Saved to Files' : saveLabel}
+        icon={saved ? 'check-circle' : 'download'}
+        size="lg"
+        fullWidth
+        testId="result-save"
+        loading={busy === 'save'}
+        loadingLabel="Saving…"
+        onClick={() => void run('save', onSave)}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          label="Share"
+          icon="share"
+          variant="secondary"
+          size="md"
+          testId="result-share"
+          loading={busy === 'share'}
+          loadingLabel="Opening…"
+          onClick={() => void run('share', onShare)}
+        />
+        <Button
+          label={previewLabel}
+          icon="eye"
+          variant="secondary"
+          size="md"
+          testId="result-preview"
+          disabled={!onPreview}
+          onClick={onPreview}
+        />
+      </div>
+      <Button label="Done" variant="ghost" size="sm" fullWidth testId="result-done" onClick={onClose} />
+      <p className="flex items-center justify-center gap-1.5 pt-0.5 text-[11px] text-muted">
+        <Icon name="cloud-off" size={12} />
+        Never uploaded · processed on device
+      </p>
+    </div>
+  );
+
   return (
-    <Sheet open={open} onClose={onClose} label={title} testId="result-sheet">
+    <Sheet open={open} onClose={onClose} label={title} testId="result-sheet" footer={resultActions}>
       <div className="px-5 pt-2">
         <div className="flex items-start gap-3.5">
           <motion.span
@@ -141,44 +182,6 @@ export function ResultSheet({
 
         {children}
 
-        <div className="mt-5 space-y-2">
-          <Button
-            label={saved ? 'Saved to Files' : saveLabel}
-            icon={saved ? 'check-circle' : 'download'}
-            size="lg"
-            fullWidth
-            testId="result-save"
-            loading={busy === 'save'}
-            loadingLabel="Saving…"
-            onClick={() => void run('save', onSave)}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              label="Share"
-              icon="share"
-              variant="secondary"
-              size="md"
-              testId="result-share"
-              loading={busy === 'share'}
-              loadingLabel="Opening…"
-              onClick={() => void run('share', onShare)}
-            />
-            <Button
-              label={previewLabel}
-              icon="eye"
-              variant="secondary"
-              size="md"
-              testId="result-preview"
-              disabled={!onPreview}
-              onClick={onPreview}
-            />
-          </div>
-          <Button label="Done" variant="ghost" size="sm" fullWidth testId="result-done" onClick={onClose} />
-        </div>
-        <p className="mt-3 flex items-center justify-center gap-1.5 pb-1 text-[11px] text-muted">
-          <Icon name="cloud-off" size={12} />
-          Never uploaded · processed on device
-        </p>
       </div>
     </Sheet>
   );

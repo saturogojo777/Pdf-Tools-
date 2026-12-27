@@ -10,10 +10,12 @@ interface SheetProps {
   children: ReactNode;
   /** Hides the drag handle for full result sheets where content scrolls. */
   showHandle?: boolean;
+  /** Pinned action row below the scrollable content (stays on screen). */
+  footer?: ReactNode;
 }
 
 /** Bottom sheet with spring entrance, drag-to-dismiss and focus containment. */
-export function Sheet({ open, onClose, label, testId, children, showHandle = true }: SheetProps) {
+export function Sheet({ open, onClose, label, testId, children, showHandle = true, footer }: SheetProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -58,14 +60,21 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
             onDragEnd={(_, info) => {
               if (info.offset.y > 110 || info.velocity.y > 620) onClose();
             }}
-            className="relative z-10 mx-auto max-h-[88%] w-full max-w-[430px] overflow-y-auto rounded-t-3xl border-t border-line bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+18px)] shadow-sheet"
+            className="relative z-10 mx-auto flex max-h-[88%] w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-surface shadow-sheet"
           >
             {showHandle ? (
               <div className="sticky top-0 z-10 flex justify-center bg-surface/95 pb-1 pt-2.5 backdrop-blur">
                 <span className="h-1 w-10 rounded-full bg-line" aria-hidden="true" />
               </div>
             ) : null}
-            {children}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+            {footer ? (
+              <div className="shrink-0 border-t border-line bg-surface px-5 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] pt-2.5">
+                {footer}
+              </div>
+            ) : (
+              <div className="shrink-0 pb-[calc(env(safe-area-inset-bottom,0px)+18px)]" />
+            )}
           </motion.div>
         </div>
       ) : null}
