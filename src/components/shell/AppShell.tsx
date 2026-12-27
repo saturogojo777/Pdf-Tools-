@@ -14,13 +14,13 @@ interface AppShellProps {
  */
 export function AppShell({ children, showNav, lockScroll = false }: AppShellProps) {
   return (
-    <div className="relative flex min-h-[100dvh] justify-center bg-canvas">
+    <div className="relative flex h-full justify-center bg-canvas">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 bg-[radial-gradient(120%_70%_at_50%_-10%,rgba(99,102,241,0.13),transparent_62%)]"
       />
       <div
-        className="relative flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-canvas sm:border-x sm:border-line/80"
+        className="relative flex h-full min-h-0 w-full max-w-[430px] flex-col overflow-hidden bg-canvas sm:border-x sm:border-line/80"
         data-testid="app-shell"
       >
         <main
