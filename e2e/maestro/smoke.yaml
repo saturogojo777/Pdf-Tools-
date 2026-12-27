@@ -20,8 +20,9 @@ appId: com.pageforge.app
 - assertVisible: '.*offline.*'
 - takeScreenshot: 01-home
 
-# 2. Bottom navigation → tools catalogue
-- tapOn: 'Tools'
+# 2. Dashboard shortcut → tools catalogue. (Bottom-nav buttons expose their
+#    accessible name as a content description; the card shortcut is unambiguous.)
+- tapOn: '.*All 10.*'
 - extendedWaitUntil:
     visible: '.*Merge PDFs.*'
     timeout: 20000
@@ -43,9 +44,9 @@ appId: com.pageforge.app
 - assertVisible: '.*Merge complete.*'
 - takeScreenshot: 03-result
 
-# 4. Return to the dashboard
+# 4. Close the result sheet and leave the tool screen
 - tapOn: 'Done'
 - back
 - extendedWaitUntil:
-    visible: '.*PDF work.*'
+    visible: '.*Merge PDFs.*'
     timeout: 20000
