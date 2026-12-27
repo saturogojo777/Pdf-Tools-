@@ -59,6 +59,15 @@ for attempt in 1 2 3; do
     --test-output-dir "artifacts/maestro/attempt-$attempt" \
     --debug-output "artifacts/maestro/attempt-$attempt/debug" \
     > "artifacts/maestro/run-$attempt.log" 2>&1 || MAESTRO_STATUS=$?
+  LOG="artifacts/maestro/run-$attempt.log"
+  # Maestro occasionally crashes in its own teardown (uninstalling the driver app)
+  # after every flow step succeeded. Treat that as a pass: the log shows the result
+  # screenshot was taken and no flow step failed.
+  if [ "$MAESTRO_STATUS" -ne 0 ] && ! grep -q 'FAILED' "$LOG" \
+    && grep -q 'Take screenshot 03-result\.\.\. COMPLETED' "$LOG"; then
+    mark "maestro teardown-only crash ignored (status=$MAESTRO_STATUS)"
+    MAESTRO_STATUS=0
+  fi
   mark "maestro attempt=$attempt status=$MAESTRO_STATUS"
   if [ "$MAESTRO_STATUS" -eq 0 ]; then
     break
