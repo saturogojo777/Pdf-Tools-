@@ -4,15 +4,13 @@ import { BottomNav } from './BottomNav';
 interface AppShellProps {
   children: ReactNode;
   showNav: boolean;
-  /** Tool screens own their scroll area, so the outer page must not scroll. */
-  lockScroll?: boolean;
 }
 
 /**
  * Phone-first shell. On a wide desktop preview it stays a 430px column so the
  * mobile layout can be inspected and screenshotted exactly as shipped.
  */
-export function AppShell({ children, showNav, lockScroll = false }: AppShellProps) {
+export function AppShell({ children, showNav }: AppShellProps) {
   return (
     <div className="relative flex h-full justify-center bg-canvas">
       <div
@@ -25,7 +23,7 @@ export function AppShell({ children, showNav, lockScroll = false }: AppShellProp
       >
         <main
           id="app-scroll"
-          className={`relative min-h-0 flex-1 overscroll-contain ${lockScroll ? 'overflow-hidden' : 'overflow-y-auto'}`}
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
           data-testid="app-scroll"
         >
           {children}

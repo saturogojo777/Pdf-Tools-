@@ -79,7 +79,7 @@ function Shell() {
   const showNav = NAV_ROUTES.has(path) || (!isTool && path !== '/reader');
 
   return (
-    <AppShell showNav={showNav} lockScroll={isTool}>
+    <AppShell showNav={showNav}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={path}
@@ -87,7 +87,7 @@ function Shell() {
           initial="initial"
           animate="animate"
           exit="exit"
-          className={isTool ? 'h-full' : 'min-h-full'}
+          className="min-h-full"
           data-testid={`screen-${path === '/' ? 'home' : path.replace(/^\//, '').replace(/\//g, '-')}`}
         >
           <ScreenRouter />
