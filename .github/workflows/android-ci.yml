@@ -6,11 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
-  checks: write
-  statuses: write
-
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -48,22 +43,6 @@ jobs:
           mkdir -p artifacts
           npx vitest run --reporter=default --reporter=junit --outputFile.junit=artifacts/junit-web.xml
 
-      - name: Publish test diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          publish() {
-            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-              -f state=success -f context="$1" -f description="$2" > /dev/null || true
-          }
-          if [ -f artifacts/junit-web.xml ]; then
-            publish pageforge/tests "$(grep -c '<testcase' artifacts/junit-web.xml) cases, $(grep -c '<failure' artifacts/junit-web.xml) failures"
-            grep -o 'message="[^"]*"' artifacts/junit-web.xml | head -3 | cut -c1-135 | nl -ba | while read -r n line; do publish "pageforge/testfail$n" "$line"; done
-          else
-            publish pageforge/tests "no junit file"
-          fi
-
       - name: Build web bundle
         run: npm run build
 
@@ -96,22 +75,6 @@ jobs:
           fi
           tail -80 ../artifacts/gradle.log
           exit "$STATUS"
-
-      - name: Publish Gradle diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          publish() {
-            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-              -f state=success -f context="$1" -f description="$2" > /dev/null || true
-          }
-          if [ -f artifacts/gradle.log ]; then
-            publish pageforge/gradle1 "$(grep -E 'FAILURE|error:|Could not|Execution failed' artifacts/gradle.log | tail -3 | tr '\n' '|' | cut -c1-135)"
-            publish pageforge/gradle2 "$(tail -4 artifacts/gradle.log | tr '\n' '|' | cut -c1-135)"
-          else
-            publish pageforge/gradle1 "no gradle.log"
-          fi
 
       - name: Collect APK + metadata
         run: |
@@ -200,58 +163,6 @@ jobs:
           # The action runs `script` line by line in separate shells, so delegate
           # the whole pipeline to a committed script (keeps state + exit codes).
           script: bash e2e/run-android-smoke.sh
-
-      # Temporary diagnostic. The sandboxed reviewer cannot download artifacts,
-      # so the tail of every log is mirrored onto commit statuses (public API).
-      - name: Publish smoke diagnostics
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          publish() {
-            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-              -f state=success -f context="$1" -f description="$2" > /dev/null || true
-          }
-          if [ -f artifacts/maestro/run.log ]; then
-            publish pageforge/lines "$(wc -l < artifacts/maestro/run.log) lines, $(wc -c < artifacts/maestro/run.log) bytes"
-            publish pageforge/t1 "$(tail -5 artifacts/maestro/run.log | head -1 | cut -c1-135)"
-            publish pageforge/t2 "$(tail -4 artifacts/maestro/run.log | head -1 | cut -c1-135)"
-            publish pageforge/t3 "$(tail -3 artifacts/maestro/run.log | head -1 | cut -c1-135)"
-            publish pageforge/t4 "$(tail -2 artifacts/maestro/run.log | head -1 | cut -c1-135)"
-            publish pageforge/t5 "$(tail -1 artifacts/maestro/run.log | cut -c1-135)"
-          else
-            publish pageforge/t1 "no run.log"
-          fi
-          if [ -f artifacts/steps.log ]; then
-            publish pageforge/s1 "$(tail -5 artifacts/steps.log | head -1 | cut -c1-135)"
-            publish pageforge/s2 "$(tail -4 artifacts/steps.log | head -1 | cut -c1-135)"
-            publish pageforge/s3 "$(tail -3 artifacts/steps.log | head -1 | cut -c1-135)"
-            publish pageforge/s4 "$(tail -2 artifacts/steps.log | head -1 | cut -c1-135)"
-            publish pageforge/s5 "$(tail -1 artifacts/steps.log | cut -c1-135)"
-          fi
-          publish pageforge/shots "$(ls artifacts/screenshots 2>/dev/null | tr '\n' ' ' | cut -c1-135)"
-          if [ -f artifacts/hierarchy.txt ]; then
-            HITS=$(grep -o '.\{0,90\}Merge 3 PDFs.\{0,90\}' artifacts/hierarchy.txt | head -4 | tr '\n' ' ')
-            publish pageforge/hier1 "$(echo "$HITS" | cut -c1-135)"
-            publish pageforge/hier2 "$(echo "$HITS" | cut -c136-270)"
-            publish pageforge/hier3 "$(echo "$HITS" | cut -c271-405)"
-            publish pageforge/hier4 "$(echo "$HITS" | cut -c406-540)"
-          else
-            publish pageforge/hier1 "no hierarchy dump"
-          fi
-          if [ -f artifacts/ui.xml ]; then
-            publish pageforge/mergebounds "$(grep -o 'text="Merge 3 PDFs"[^/]*bounds="[^"]*"' artifacts/ui.xml | head -1 | cut -c1-135)"
-            publish pageforge/mergebounds2 "$(grep -o 'text="Merge 3 PDFs"[^/]*bounds="[^"]*"' artifacts/ui.xml | head -1 | cut -c136-270)"
-            publish pageforge/mergebounds3 "$(grep -o 'text="Merge 3 PDFs"[^/]*bounds="[^"]*"' artifacts/ui.xml | head -1 | cut -c271-405)"
-            TEXTS=$(grep -o 'text="[^"]*"' artifacts/ui.xml | sed 's/text="//; s/"$//' | grep -v '^$' | tr '\n' '|')
-            echo "$TEXTS" | cut -c1-135 | while read -r chunk; do :; done
-            publish pageforge/ui1 "$(echo "$TEXTS" | cut -c1-135)"
-            publish pageforge/ui2 "$(echo "$TEXTS" | cut -c136-270)"
-            publish pageforge/ui3 "$(echo "$TEXTS" | cut -c271-405)"
-            publish pageforge/ui4 "$(echo "$TEXTS" | cut -c406-540)"
-            publish pageforge/ui5 "$(echo "$TEXTS" | cut -c541-675)"
-            publish pageforge/ui6 "$(echo "$TEXTS" | cut -c676-810)"
-          fi
 
       - name: Attach run metadata
         if: always()

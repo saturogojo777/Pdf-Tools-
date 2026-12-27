@@ -49,6 +49,7 @@ export MAESTRO_CLI_NO_ANALYTICS=1
 # so give the flow one clean retry before failing the build.
 MAESTRO_STATUS=1
 for attempt in 1 2; do
+  MAESTRO_STATUS=0
   mark "maestro attempt=$attempt"
   adb shell am force-stop com.pageforge.app > /dev/null 2>&1 || true
   sleep 3
