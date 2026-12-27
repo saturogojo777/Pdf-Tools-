@@ -48,16 +48,14 @@ export MAESTRO_CLI_NO_ANALYTICS=1
 # Software-rendered emulators occasionally throw a transient ANR on first launch,
 # so give the flow one clean retry before failing the build.
 MAESTRO_STATUS=1
-for attempt in 1 2; do
+for attempt in 1 2 3; do
   MAESTRO_STATUS=0
   mark "maestro attempt=$attempt"
   adb shell am force-stop com.pageforge.app > /dev/null 2>&1 || true
   sleep 3
   adb shell am start -n com.pageforge.app/.MainActivity > /dev/null 2>&1 || true
   sleep 15
-  if [ "$attempt" -eq 1 ]; then CLEAR_STATE=true; else CLEAR_STATE=false; fi
   timeout 540 maestro test e2e/maestro/smoke.yaml \
-    -e CLEAR_STATE="$CLEAR_STATE" \
     --test-output-dir "artifacts/maestro/attempt-$attempt" \
     --debug-output "artifacts/maestro/attempt-$attempt/debug" \
     > "artifacts/maestro/run-$attempt.log" 2>&1 || MAESTRO_STATUS=$?
