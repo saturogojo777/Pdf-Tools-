@@ -169,39 +169,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           emulator-boot-timeout: 900
-          script: |
-            # Runs under /bin/sh. Every command uses `|| STATUS=$?` so a failure can
-            # never abort the capture pipeline.
-            mkdir -p artifacts/screenshots artifacts/maestro
-            echo "start" >> artifacts/steps.log
-            INSTALL_STATUS=0
-            adb install -r artifacts/pageforge-debug.apk > artifacts/install.log 2>&1 || INSTALL_STATUS=$?
-            cat artifacts/install.log
-            echo "install=$INSTALL_STATUS" >> artifacts/steps.log
-            adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1 || true
-            sleep 10
-            adb devices -l >> artifacts/steps.log 2>&1 || true
-            adb shell getprop ro.build.version.sdk >> artifacts/steps.log 2>&1 || true
-            command -v maestro >> artifacts/steps.log 2>&1 || true
-            export MAESTRO_CLI_NO_ANALYTICS=1
-            MAESTRO_STATUS=0
-            timeout 420 maestro test e2e/maestro/smoke.yaml --test-output-dir artifacts/maestro --debug-output artifacts/maestro/debug > artifacts/maestro/run.log 2>&1 || MAESTRO_STATUS=$?
-            echo "maestro=$MAESTRO_STATUS" >> artifacts/steps.log
-            cat artifacts/maestro/run.log || true
-            adb logcat -d > artifacts/logcat.txt || true
-            find . -maxdepth 5 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
-            ls -la artifacts artifacts/screenshots || true
-            cat artifacts/steps.log
-            if [ "$INSTALL_STATUS" -ne 0 ]; then
-              echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
-            fi
-            if [ "$MAESTRO_STATUS" -ne 0 ]; then
-              echo "::error title=Maestro failed::$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -15 | tr '\n' '|' | cut -c1-900)"
-            fi
-            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ]; then
-              exit 1
-            fi
-            exit 0
+          # The action runs `script` line by line in separate shells, so delegate
+          # the whole pipeline to a committed script (keeps state + exit codes).
+          script: bash e2e/run-android-smoke.sh
 
       # Temporary diagnostic. The sandboxed reviewer cannot download artifacts,
       # so the tail of every log is mirrored onto commit statuses (public API).
