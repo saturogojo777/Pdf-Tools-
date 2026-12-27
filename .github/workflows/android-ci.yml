@@ -154,22 +154,31 @@ jobs:
             # Runs under /bin/sh — keep the shell POSIX-compatible (no PIPESTATUS).
             set +e
             mkdir -p artifacts/screenshots artifacts/maestro
+            STEPS=artifacts/steps.log
+            mark() { echo "$(date -u +%H:%M:%S) $1 status=$2" >> "$STEPS"; }
+            mark start 0
             adb install -r artifacts/pageforge-debug.apk > artifacts/install.log 2>&1
             INSTALL_STATUS=$?
             cat artifacts/install.log
-            adb shell am start -n com.pageforge.app/.MainActivity
+            mark install "$INSTALL_STATUS"
+            adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1
+            mark am_start "$?"
             sleep 8
-            adb logcat -c
+            adb logcat -c > /dev/null 2>&1
+            mark logcat_clear "$?"
+            command -v maestro >> "$STEPS" 2>&1
+            mark which_maestro "$?"
             maestro test e2e/maestro/smoke.yaml \
               --test-output-dir artifacts/maestro \
               --format junit \
               --output artifacts/maestro/junit.xml > artifacts/maestro/run.log 2>&1
             MAESTRO_STATUS=$?
+            mark maestro "$MAESTRO_STATUS"
             cat artifacts/maestro/run.log || true
             adb logcat -d > artifacts/logcat.txt || true
             find . -maxdepth 4 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
             ls -la artifacts artifacts/screenshots || true
-            echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS"
+            cat "$STEPS"
             if [ "$INSTALL_STATUS" -ne 0 ]; then
               echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
             fi
@@ -186,10 +195,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f artifacts/maestro/run.log ]; then
-            SUMMARY="maestro: $(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -3 | tr '\n' ' ' | cut -c1-118)"
+          if [ -f artifacts/steps.log ]; then
+            SUMMARY="steps: $(tail -4 artifacts/steps.log | tr '\n' ' ' | cut -c1-115)"
           elif [ -f artifacts/install.log ]; then
-            SUMMARY="install: $(grep -v '^[[:space:]]*$' artifacts/install.log | tail -3 | tr '\n' ' ' | cut -c1-118)"
+            SUMMARY="install: $(grep -v '^[[:space:]]*$' artifacts/install.log | tail -2 | tr '\n' ' ' | cut -c1-118)"
           else
             SUMMARY="no logs captured"
           fi
