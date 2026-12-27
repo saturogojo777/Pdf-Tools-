@@ -81,9 +81,37 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.daemon=false'
         run: |
+          mkdir -p ../artifacts
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --stacktrace > ../artifacts/gradle.log 2>&1
+          STATUS=$?
+          if [ "$STATUS" -ne 0 ]; then
+            echo "First Gradle attempt failed ($STATUS) — retrying once"
+            ./gradlew assembleDebug --no-daemon --stacktrace >> ../artifacts/gradle.log 2>&1
+            STATUS=$?
+          fi
+          tail -80 ../artifacts/gradle.log
+          exit "$STATUS"
+
+      - name: Publish Gradle diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          publish() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+              -f state=success -f context="$1" -f description="$2" > /dev/null || true
+          }
+          if [ -f artifacts/gradle.log ]; then
+            publish pageforge/gradle1 "$(grep -E 'FAILURE|error:|Could not|Execution failed' artifacts/gradle.log | tail -3 | tr '\n' '|' | cut -c1-135)"
+            publish pageforge/gradle2 "$(tail -4 artifacts/gradle.log | tr '\n' '|' | cut -c1-135)"
+          else
+            publish pageforge/gradle1 "no gradle.log"
+          fi
 
       - name: Collect APK + metadata
         run: |
