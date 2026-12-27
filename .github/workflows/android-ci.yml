@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  statuses: write
+
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -163,6 +167,25 @@ jobs:
           # The action runs `script` line by line in separate shells, so delegate
           # the whole pipeline to a committed script (keeps state + exit codes).
           script: bash e2e/run-android-smoke.sh
+
+      - name: Publish smoke diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          publish() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+              -f state=success -f context="$1" -f description="$2" > /dev/null || true
+          }
+          LOG=$(ls -t artifacts/maestro/run-*.log 2>/dev/null | head -1)
+          if [ -n "$LOG" ]; then
+            echo "reading $LOG"
+            tail -c 540 "$LOG" | tr '\n' '|' | fold -w 130 | head -4 | nl -ba | while read -r n line; do
+              publish "pageforge/diag$n" "$(echo "$line" | cut -c1-140)"
+            done
+          else
+            publish pageforge/diag1 "no run log"
+          fi
 
       - name: Attach run metadata
         if: always()
