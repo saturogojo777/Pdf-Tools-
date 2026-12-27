@@ -151,41 +151,39 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            # Runs under /bin/sh — keep the shell POSIX-compatible (no PIPESTATUS).
+            # Runs under /bin/sh — flat POSIX commands only, no functions.
             set +e
             mkdir -p artifacts/screenshots artifacts/maestro
-            STEPS=artifacts/steps.log
-            mark() { echo "$(date -u +%H:%M:%S) $1 status=$2" >> "$STEPS"; }
-            mark start 0
+            echo "start" >> artifacts/steps.log
             adb install -r artifacts/pageforge-debug.apk > artifacts/install.log 2>&1
             INSTALL_STATUS=$?
             cat artifacts/install.log
-            mark install "$INSTALL_STATUS"
+            echo "install=$INSTALL_STATUS" >> artifacts/steps.log
             adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1
-            mark am_start "$?"
+            echo "am_start=$?" >> artifacts/steps.log
             sleep 8
             adb logcat -c > /dev/null 2>&1
-            mark logcat_clear "$?"
-            command -v maestro >> "$STEPS" 2>&1
-            mark which_maestro "$?"
-            maestro test e2e/maestro/smoke.yaml \
-              --test-output-dir artifacts/maestro \
-              --format junit \
-              --output artifacts/maestro/junit.xml > artifacts/maestro/run.log 2>&1
+            echo "logcat_clear=$?" >> artifacts/steps.log
+            command -v maestro >> artifacts/steps.log 2>&1
+            echo "which_maestro=$?" >> artifacts/steps.log
+            maestro test e2e/maestro/smoke.yaml --test-output-dir artifacts/maestro --format junit --output artifacts/maestro/junit.xml > artifacts/maestro/run.log 2>&1
             MAESTRO_STATUS=$?
-            mark maestro "$MAESTRO_STATUS"
+            echo "maestro=$MAESTRO_STATUS" >> artifacts/steps.log
             cat artifacts/maestro/run.log || true
             adb logcat -d > artifacts/logcat.txt || true
             find . -maxdepth 4 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
             ls -la artifacts artifacts/screenshots || true
-            cat "$STEPS"
+            cat artifacts/steps.log
             if [ "$INSTALL_STATUS" -ne 0 ]; then
               echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
             fi
             if [ "$MAESTRO_STATUS" -ne 0 ]; then
               echo "::error title=Maestro failed::$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -15 | tr '\n' '|' | cut -c1-900)"
             fi
-            exit $(( INSTALL_STATUS != 0 || MAESTRO_STATUS != 0 ? 1 : 0 ))
+            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ]; then
+              exit 1
+            fi
+            exit 0
 
       # Temporary diagnostic: the sandboxed reviewer cannot download logs or
       # artifacts, so mirror the smoke-test output onto a commit status (readable
