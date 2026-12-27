@@ -202,6 +202,16 @@ jobs:
             publish pageforge/s5 "$(tail -1 artifacts/steps.log | cut -c1-135)"
           fi
           publish pageforge/shots "$(ls artifacts/screenshots 2>/dev/null | tr '\n' ' ' | cut -c1-135)"
+          if [ -f artifacts/ui.xml ]; then
+            TEXTS=$(grep -o 'text="[^"]*"' artifacts/ui.xml | sed 's/text="//; s/"$//' | grep -v '^$' | tr '\n' '|')
+            echo "$TEXTS" | cut -c1-135 | while read -r chunk; do :; done
+            publish pageforge/ui1 "$(echo "$TEXTS" | cut -c1-135)"
+            publish pageforge/ui2 "$(echo "$TEXTS" | cut -c136-270)"
+            publish pageforge/ui3 "$(echo "$TEXTS" | cut -c271-405)"
+            publish pageforge/ui4 "$(echo "$TEXTS" | cut -c406-540)"
+            publish pageforge/ui5 "$(echo "$TEXTS" | cut -c541-675)"
+            publish pageforge/ui6 "$(echo "$TEXTS" | cut -c676-810)"
+          fi
 
       - name: Attach run metadata
         if: always()

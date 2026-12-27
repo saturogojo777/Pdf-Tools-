@@ -54,6 +54,8 @@ mark "maestro=$MAESTRO_STATUS"
 cat artifacts/maestro/run.log || true
 
 adb logcat -d > artifacts/logcat.txt 2>/dev/null || true
+adb shell uiautomator dump /sdcard/pageforge-ui.xml > /dev/null 2>&1 || true
+adb pull /sdcard/pageforge-ui.xml artifacts/ui.xml > /dev/null 2>&1 || true
 find artifacts/maestro -name '*.png' -exec cp {} artifacts/screenshots/ \; 2>/dev/null || true
 ls -la artifacts artifacts/screenshots >> "$STEPS" 2>&1
 
