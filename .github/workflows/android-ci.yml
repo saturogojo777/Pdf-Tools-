@@ -150,6 +150,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
           script: |
             # Runs under /bin/sh — flat POSIX commands only, no functions.
             set +e
@@ -162,6 +163,8 @@ jobs:
             adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1
             echo "am_start=$?" >> artifacts/steps.log
             sleep 8
+            adb devices -l >> artifacts/steps.log 2>&1
+            adb shell getprop ro.build.version.sdk >> artifacts/steps.log 2>&1
             adb logcat -c > /dev/null 2>&1
             echo "logcat_clear=$?" >> artifacts/steps.log
             command -v maestro >> artifacts/steps.log 2>&1
@@ -198,18 +201,17 @@ jobs:
               -f state=success -f context="$1" -f description="$2" > /dev/null || true
           }
           if [ -f artifacts/steps.log ]; then
-            publish pageforge/maestro-steps "$(tail -3 artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
-          else
-            publish pageforge/maestro-steps "no steps.log"
+            publish pageforge/steps1 "$(sed -n '1,2p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
+            publish pageforge/steps2 "$(sed -n '3,4p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
+            publish pageforge/steps3 "$(sed -n '5,6p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
           fi
           if [ -f artifacts/maestro/run.log ]; then
-            publish pageforge/maestro-out "$(tr '\n' ' ' < artifacts/maestro/run.log | cut -c1-135)"
-            publish pageforge/maestro-size "$(wc -c < artifacts/maestro/run.log) bytes"
+            publish pageforge/out1 "$(cut -c1-135 artifacts/maestro/run.log | tr '\n' ' ')"
+            publish pageforge/out2 "$(sed -n '2p' artifacts/maestro/run.log | cut -c1-135)"
+            publish pageforge/out3 "$(sed -n '3p' artifacts/maestro/run.log | cut -c1-135)"
+            publish pageforge/out4 "$(sed -n '4p' artifacts/maestro/run.log | cut -c1-135)"
           else
-            publish pageforge/maestro-out "no run.log"
-          fi
-          if [ -f artifacts/logcat.txt ]; then
-            publish pageforge/maestro-logcat "$(wc -l < artifacts/logcat.txt) logcat lines"
+            publish pageforge/out1 "no run.log"
           fi
 
       - name: Attach run metadata
