@@ -146,26 +146,24 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -o pipefail
+            # Runs under /bin/sh — keep the shell POSIX-compatible (no PIPESTATUS).
             mkdir -p artifacts/screenshots artifacts/maestro
-            adb install -r artifacts/pageforge-debug.apk 2>&1 | tee artifacts/install.log
-            INSTALL_STATUS=${PIPESTATUS[0]}
+            adb install -r artifacts/pageforge-debug.apk > artifacts/install.log 2>&1
+            INSTALL_STATUS=$?
+            cat artifacts/install.log
             adb shell am start -n com.pageforge.app/.MainActivity
             sleep 8
             adb logcat -c
-            set +e
             maestro test e2e/maestro/smoke.yaml \
               --test-output-dir artifacts/maestro \
               --format junit \
-              --output artifacts/maestro/junit.xml 2>&1 | tee artifacts/maestro/run.log
-            MAESTRO_STATUS=${PIPESTATUS[0]}
-            set -e
+              --output artifacts/maestro/junit.xml > artifacts/maestro/run.log 2>&1
+            MAESTRO_STATUS=$?
+            cat artifacts/maestro/run.log || true
             adb logcat -d > artifacts/logcat.txt || true
             find . -maxdepth 4 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
             ls -la artifacts artifacts/screenshots || true
             echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS"
-            # Surface failures as check-run annotations (the only log channel some
-            # restricted clients can read).
             if [ "$INSTALL_STATUS" -ne 0 ]; then
               echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
             fi
