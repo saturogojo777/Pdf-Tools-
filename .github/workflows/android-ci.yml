@@ -185,9 +185,8 @@ jobs:
             fi
             exit 0
 
-      # Temporary diagnostic: the sandboxed reviewer cannot download logs or
-      # artifacts, so mirror smoke-test output onto commit statuses (readable via
-      # the public API). Removed once the flow is stable.
+      # Temporary diagnostic. The sandboxed reviewer cannot download artifacts,
+      # so the tail of every log is mirrored onto commit statuses (public API).
       - name: Publish smoke diagnostics
         if: always()
         env:
@@ -197,19 +196,24 @@ jobs:
             gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
               -f state=success -f context="$1" -f description="$2" > /dev/null || true
           }
-          if [ -f artifacts/steps.log ]; then
-            publish pageforge/steps1 "$(sed -n '1,2p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
-            publish pageforge/steps2 "$(sed -n '3,4p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
-            publish pageforge/steps3 "$(sed -n '5,6p' artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
-          fi
           if [ -f artifacts/maestro/run.log ]; then
-            publish pageforge/out1 "$(cut -c1-135 artifacts/maestro/run.log | tr '\n' ' ')"
-            publish pageforge/out2 "$(sed -n '2p' artifacts/maestro/run.log | cut -c1-135)"
-            publish pageforge/out3 "$(sed -n '3p' artifacts/maestro/run.log | cut -c1-135)"
-            publish pageforge/out4 "$(sed -n '4p' artifacts/maestro/run.log | cut -c1-135)"
+            publish pageforge/lines "$(wc -l < artifacts/maestro/run.log) lines, $(wc -c < artifacts/maestro/run.log) bytes"
+            publish pageforge/t1 "$(tail -5 artifacts/maestro/run.log | head -1 | cut -c1-135)"
+            publish pageforge/t2 "$(tail -4 artifacts/maestro/run.log | head -1 | cut -c1-135)"
+            publish pageforge/t3 "$(tail -3 artifacts/maestro/run.log | head -1 | cut -c1-135)"
+            publish pageforge/t4 "$(tail -2 artifacts/maestro/run.log | head -1 | cut -c1-135)"
+            publish pageforge/t5 "$(tail -1 artifacts/maestro/run.log | cut -c1-135)"
           else
-            publish pageforge/out1 "no run.log"
+            publish pageforge/t1 "no run.log"
           fi
+          if [ -f artifacts/steps.log ]; then
+            publish pageforge/s1 "$(tail -5 artifacts/steps.log | head -1 | cut -c1-135)"
+            publish pageforge/s2 "$(tail -4 artifacts/steps.log | head -1 | cut -c1-135)"
+            publish pageforge/s3 "$(tail -3 artifacts/steps.log | head -1 | cut -c1-135)"
+            publish pageforge/s4 "$(tail -2 artifacts/steps.log | head -1 | cut -c1-135)"
+            publish pageforge/s5 "$(tail -1 artifacts/steps.log | cut -c1-135)"
+          fi
+          publish pageforge/shots "$(ls artifacts/screenshots 2>/dev/null | tr '\n' ' ' | cut -c1-135)"
 
       - name: Attach run metadata
         if: always()
