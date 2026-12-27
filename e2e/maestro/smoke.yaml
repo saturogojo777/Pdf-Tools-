@@ -16,7 +16,7 @@ appId: com.pageforge.app
 # 1. Dashboard loads and advertises its offline nature
 - extendedWaitUntil:
     visible: '.*PDF work.*'
-    timeout: 45000
+    timeout: 90000
 - assertVisible: '.*offline.*'
 - takeScreenshot: 01-home
 

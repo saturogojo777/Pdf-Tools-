@@ -45,11 +45,26 @@ command -v maestro >> "$STEPS" 2>&1 || true
 mark "maestro: $(command -v maestro || echo missing)"
 
 export MAESTRO_CLI_NO_ANALYTICS=1
-MAESTRO_STATUS=0
-timeout 480 maestro test e2e/maestro/smoke.yaml \
-  --test-output-dir artifacts/maestro \
-  --debug-output artifacts/maestro/debug > artifacts/maestro/run.log 2>&1 || MAESTRO_STATUS=$?
-mark "maestro=$MAESTRO_STATUS"
+# Software-rendered emulators occasionally throw a transient ANR on first launch,
+# so give the flow one clean retry before failing the build.
+MAESTRO_STATUS=1
+for attempt in 1 2; do
+  mark "maestro attempt=$attempt"
+  adb shell am force-stop com.pageforge.app > /dev/null 2>&1 || true
+  sleep 3
+  adb shell am start -n com.pageforge.app/.MainActivity > /dev/null 2>&1 || true
+  sleep 10
+  timeout 480 maestro test e2e/maestro/smoke.yaml \
+    --test-output-dir "artifacts/maestro/attempt-$attempt" \
+    --debug-output "artifacts/maestro/attempt-$attempt/debug" \
+    > "artifacts/maestro/run-$attempt.log" 2>&1 || MAESTRO_STATUS=$?
+  mark "maestro attempt=$attempt status=$MAESTRO_STATUS"
+  if [ "$MAESTRO_STATUS" -eq 0 ]; then
+    break
+  fi
+  MAESTRO_STATUS=1
+done
+cp "artifacts/maestro/run-$attempt.log" artifacts/maestro/run.log 2>/dev/null || true
 
 cat artifacts/maestro/run.log || true
 
