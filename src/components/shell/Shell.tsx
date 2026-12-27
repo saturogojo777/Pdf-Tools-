@@ -53,17 +53,17 @@ interface ToolScreenProps {
 }
 
 /**
- * Standard tool page: sticky header, scrolling body, sticky action bar. The bar
- * pins to the bottom of the scrollport once the content is tall enough, keeping
- * the primary CTA in the thumb zone on phones.
+ * Standard tool page: the page itself owns the scroll, with the action bar pinned
+ * to the bottom of the viewport. The CTA is therefore always in the thumb zone —
+ * no scrolling required before the primary action.
  */
 export function ToolScreen({ title, subtitle, onBack, children, footer, actions, testId, eyebrow }: ToolScreenProps) {
   return (
-    <div className="flex min-h-full flex-col" data-testid={testId}>
+    <div className="flex h-full min-h-0 flex-col" data-testid={testId}>
       <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} actions={actions} eyebrow={eyebrow} />
-      <div className="flex-1 px-4 pb-5 pt-3.5">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-3.5">{children}</div>
       {footer ? (
-        <div className="sticky bottom-0 z-30 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-2.5">
+        <div className="z-30 shrink-0 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-2.5">
           {footer}
         </div>
       ) : null}
