@@ -25,7 +25,7 @@ export function AppShell({ children, showNav, lockScroll = false }: AppShellProp
       >
         <main
           id="app-scroll"
-          className={`relative flex-1 overscroll-contain ${lockScroll ? 'overflow-hidden' : 'overflow-y-auto'}`}
+          className={`relative min-h-0 flex-1 overscroll-contain ${lockScroll ? 'overflow-hidden' : 'overflow-y-auto'}`}
           data-testid="app-scroll"
         >
           {children}
