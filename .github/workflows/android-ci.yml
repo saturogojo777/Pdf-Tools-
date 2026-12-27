@@ -148,22 +148,31 @@ jobs:
           script: |
             set -o pipefail
             mkdir -p artifacts/screenshots artifacts/maestro
-            adb install -r artifacts/pageforge-debug.apk
+            adb install -r artifacts/pageforge-debug.apk 2>&1 | tee artifacts/install.log
+            INSTALL_STATUS=${PIPESTATUS[0]}
             adb shell am start -n com.pageforge.app/.MainActivity
-            sleep 6
+            sleep 8
             adb logcat -c
             set +e
             maestro test e2e/maestro/smoke.yaml \
               --test-output-dir artifacts/maestro \
               --format junit \
-              --output artifacts/maestro/junit.xml
-            MAESTRO_STATUS=$?
+              --output artifacts/maestro/junit.xml 2>&1 | tee artifacts/maestro/run.log
+            MAESTRO_STATUS=${PIPESTATUS[0]}
             set -e
-            adb logcat -d > artifacts/logcat.txt
+            adb logcat -d > artifacts/logcat.txt || true
             find . -maxdepth 4 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
             ls -la artifacts artifacts/screenshots || true
-            echo "Maestro exit status: $MAESTRO_STATUS"
-            exit $MAESTRO_STATUS
+            echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS"
+            # Surface failures as check-run annotations (the only log channel some
+            # restricted clients can read).
+            if [ "$INSTALL_STATUS" -ne 0 ]; then
+              echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
+            fi
+            if [ "$MAESTRO_STATUS" -ne 0 ]; then
+              echo "::error title=Maestro failed::$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -15 | tr '\n' '|' | cut -c1-900)"
+            fi
+            exit $(( INSTALL_STATUS != 0 || MAESTRO_STATUS != 0 ? 1 : 0 ))
 
       - name: Attach run metadata
         if: always()
