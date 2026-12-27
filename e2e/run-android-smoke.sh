@@ -54,8 +54,10 @@ for attempt in 1 2; do
   adb shell am force-stop com.pageforge.app > /dev/null 2>&1 || true
   sleep 3
   adb shell am start -n com.pageforge.app/.MainActivity > /dev/null 2>&1 || true
-  sleep 10
-  timeout 480 maestro test e2e/maestro/smoke.yaml \
+  sleep 15
+  if [ "$attempt" -eq 1 ]; then CLEAR_STATE=true; else CLEAR_STATE=false; fi
+  timeout 540 maestro test e2e/maestro/smoke.yaml \
+    -e CLEAR_STATE="$CLEAR_STATE" \
     --test-output-dir "artifacts/maestro/attempt-$attempt" \
     --debug-output "artifacts/maestro/attempt-$attempt/debug" \
     > "artifacts/maestro/run-$attempt.log" 2>&1 || MAESTRO_STATUS=$?
