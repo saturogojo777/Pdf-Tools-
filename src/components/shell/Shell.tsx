@@ -53,25 +53,21 @@ interface ToolScreenProps {
 }
 
 /**
- * Standard tool page: scrolling content with a viewport-anchored action bar, so the
- * primary CTA sits in the thumb zone on every device regardless of content length.
- * The bar is `fixed` inside the 430px phone column and padded for safe areas.
+ * Standard tool page: sticky header, scrolling body, sticky action bar. The bar
+ * pins to the bottom of the scrollport once the content is tall enough, keeping
+ * the primary CTA in the thumb zone on phones.
  */
 export function ToolScreen({ title, subtitle, onBack, children, footer, actions, testId, eyebrow }: ToolScreenProps) {
   return (
-    <>
-      <div className="min-h-full" data-testid={testId}>
-        <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} actions={actions} eyebrow={eyebrow} />
-        <div className={`px-4 pt-3.5 ${footer ? 'pb-[calc(env(safe-area-inset-bottom,0px)+116px)]' : 'pb-5'}`}>
-          {children}
-        </div>
-      </div>
+    <div className="flex min-h-full flex-col" data-testid={testId}>
+      <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} actions={actions} eyebrow={eyebrow} />
+      <div className="flex-1 px-4 pb-5 pt-3.5">{children}</div>
       {footer ? (
-        <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-2.5">
+        <div className="sticky bottom-0 z-30 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-2.5">
           {footer}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

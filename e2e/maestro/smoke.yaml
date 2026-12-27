@@ -38,9 +38,13 @@ appId: com.pageforge.app
     visible: '.*Merge 3 PDFs.*'
     timeout: 45000
 - takeScreenshot: 03-loaded
-- tapOn:
-    text: '.*Merge 3 PDFs.*'
-    index: 0
+# The sticky CTA pins once the page is scrolled; swipe first so it is on screen.
+- scrollUntilVisible:
+    element:
+      text: '.*Merge 3 PDFs.*'
+    direction: DOWN
+    timeout: 30000
+- tapOn: '.*Merge 3 PDFs.*'
 - extendedWaitUntil:
     visible: '.*Merge complete.*'
     timeout: 90000
