@@ -57,6 +57,12 @@ adb logcat -d > artifacts/logcat.txt 2>/dev/null || true
 adb shell uiautomator dump /sdcard/pageforge-ui.xml > /dev/null 2>&1 || true
 adb pull /sdcard/pageforge-ui.xml artifacts/ui.xml > /dev/null 2>&1 || true
 find artifacts/maestro -name '*.png' -exec cp {} artifacts/screenshots/ \; 2>/dev/null || true
+find artifacts/maestro -type f | head -40 >> "$STEPS" 2>&1
+HIER=$(find artifacts/maestro -type f -name '*Merge*' 2>/dev/null | head -1)
+if [ -n "$HIER" ]; then
+  cp "$HIER" artifacts/hierarchy.txt 2>/dev/null || true
+  mark "hierarchy=$(basename "$HIER")"
+fi
 ls -la artifacts artifacts/screenshots >> "$STEPS" 2>&1
 
 echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS"

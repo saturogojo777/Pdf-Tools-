@@ -230,6 +230,15 @@ jobs:
             publish pageforge/s5 "$(tail -1 artifacts/steps.log | cut -c1-135)"
           fi
           publish pageforge/shots "$(ls artifacts/screenshots 2>/dev/null | tr '\n' ' ' | cut -c1-135)"
+          if [ -f artifacts/hierarchy.txt ]; then
+            HITS=$(grep -o '.\{0,90\}Merge 3 PDFs.\{0,90\}' artifacts/hierarchy.txt | head -4 | tr '\n' ' ')
+            publish pageforge/hier1 "$(echo "$HITS" | cut -c1-135)"
+            publish pageforge/hier2 "$(echo "$HITS" | cut -c136-270)"
+            publish pageforge/hier3 "$(echo "$HITS" | cut -c271-405)"
+            publish pageforge/hier4 "$(echo "$HITS" | cut -c406-540)"
+          else
+            publish pageforge/hier1 "no hierarchy dump"
+          fi
           if [ -f artifacts/ui.xml ]; then
             TEXTS=$(grep -o 'text="[^"]*"' artifacts/ui.xml | sed 's/text="//; s/"$//' | grep -v '^$' | tr '\n' '|')
             echo "$TEXTS" | cut -c1-135 | while read -r chunk; do :; done
