@@ -11,10 +11,10 @@ const config: CapacitorConfig = {
   appName: 'PageForge',
   webDir: 'dist',
   android: {
-    // Android 15 forces edge-to-edge for targetSdk 35. Keep the WebView full-bleed
-    // so its CSS viewport matches the window, and let the app apply safe-area
-    // insets itself (env(safe-area-inset-*) in index.css / layout components).
-    adjustMarginsForEdgeToEdge: 'disable',
+    // Android 15 forces edge-to-edge for targetSdk 35. Inset the WebView by the
+    // system bars so bottom bars are never drawn under the navigation bar (the
+    // shell sizes itself from the real viewport, not dvh units).
+    adjustMarginsForEdgeToEdge: 'force',
     backgroundColor: '#0B0D12',
     allowMixedContent: false,
     // Keeps chrome://inspect + Maestro/Espresso able to see the WebView in debug builds.
