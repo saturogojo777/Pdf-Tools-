@@ -67,7 +67,7 @@ export function ToolScreen({ title, subtitle, onBack, children, footer, actions,
         </div>
       </div>
       {footer ? (
-        <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2.5">
+        <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-line/80 bg-canvas px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-2.5">
           {footer}
         </div>
       ) : null}
