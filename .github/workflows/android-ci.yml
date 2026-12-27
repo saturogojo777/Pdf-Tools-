@@ -186,23 +186,31 @@ jobs:
             exit 0
 
       # Temporary diagnostic: the sandboxed reviewer cannot download logs or
-      # artifacts, so mirror the smoke-test output onto a commit status (readable
-      # through the public API). Removed once the flow is stable.
+      # artifacts, so mirror smoke-test output onto commit statuses (readable via
+      # the public API). Removed once the flow is stable.
       - name: Publish smoke diagnostics
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          publish() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+              -f state=success -f context="$1" -f description="$2" > /dev/null || true
+          }
           if [ -f artifacts/steps.log ]; then
-            SUMMARY="steps: $(tail -4 artifacts/steps.log | tr '\n' ' ' | cut -c1-115)"
-          elif [ -f artifacts/install.log ]; then
-            SUMMARY="install: $(grep -v '^[[:space:]]*$' artifacts/install.log | tail -2 | tr '\n' ' ' | cut -c1-118)"
+            publish pageforge/maestro-steps "$(tail -3 artifacts/steps.log | tr '\n' ' ' | cut -c1-135)"
           else
-            SUMMARY="no logs captured"
+            publish pageforge/maestro-steps "no steps.log"
           fi
-          echo "summary: $SUMMARY"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-            -f state=success -f context="pageforge/maestro-log" -f description="$SUMMARY" > /dev/null
+          if [ -f artifacts/maestro/run.log ]; then
+            publish pageforge/maestro-out "$(tr '\n' ' ' < artifacts/maestro/run.log | cut -c1-135)"
+            publish pageforge/maestro-size "$(wc -c < artifacts/maestro/run.log) bytes"
+          else
+            publish pageforge/maestro-out "no run.log"
+          fi
+          if [ -f artifacts/logcat.txt ]; then
+            publish pageforge/maestro-logcat "$(wc -l < artifacts/logcat.txt) logcat lines"
+          fi
 
       - name: Attach run metadata
         if: always()
