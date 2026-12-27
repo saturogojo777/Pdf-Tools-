@@ -1,0 +1,167 @@
+import type { IconName } from '@/components/ui/Icon';
+
+export type ToolId =
+  | 'merge'
+  | 'split'
+  | 'compress'
+  | 'organize'
+  | 'images-to-pdf'
+  | 'pdf-to-images'
+  | 'protect'
+  | 'markup'
+  | 'sign'
+  | 'reader';
+
+export type ToolCategory = 'Arrange' | 'Optimize' | 'Convert' | 'Secure' | 'Review';
+
+export interface ToolDefinition {
+  id: ToolId;
+  title: string;
+  /** Compact label for chips and nav. */
+  short: string;
+  description: string;
+  icon: IconName;
+  category: ToolCategory;
+  gradient: string;
+  keywords: string[];
+  featured?: boolean;
+  route: string;
+}
+
+export const TOOLS: ToolDefinition[] = [
+  {
+    id: 'merge',
+    title: 'Merge PDFs',
+    short: 'Merge',
+    description: 'Combine documents, drag to set the order',
+    icon: 'merge',
+    category: 'Arrange',
+    gradient: 'from-[#6366F1] to-[#8B5CF6]',
+    keywords: ['combine', 'join', 'append', 'order'],
+    featured: true,
+    route: '/tool/merge',
+  },
+  {
+    id: 'split',
+    title: 'Split & Extract',
+    short: 'Split',
+    description: 'Pick single pages, ranges or custom sets',
+    icon: 'split',
+    category: 'Arrange',
+    gradient: 'from-[#0EA5E9] to-[#6366F1]',
+    keywords: ['extract', 'pages', 'range', 'separate'],
+    featured: true,
+    route: '/tool/split',
+  },
+  {
+    id: 'compress',
+    title: 'Compress PDF',
+    short: 'Compress',
+    description: 'Smart, balanced or max — see real savings',
+    icon: 'compress',
+    category: 'Optimize',
+    gradient: 'from-[#10B981] to-[#0EA5E9]',
+    keywords: ['smaller', 'size', 'shrink', 'optimize', 'reduce'],
+    featured: true,
+    route: '/tool/compress',
+  },
+  {
+    id: 'organize',
+    title: 'Organize Pages',
+    short: 'Organize',
+    description: 'Reorder, rotate and delete with undo',
+    icon: 'organize',
+    category: 'Arrange',
+    gradient: 'from-[#F59E0B] to-[#F97316]',
+    keywords: ['reorder', 'rotate', 'delete', 'move', 'arrange'],
+    featured: true,
+    route: '/tool/organize',
+  },
+  {
+    id: 'images-to-pdf',
+    title: 'Images to PDF',
+    short: 'To PDF',
+    description: 'JPG, PNG and WebP with page presets',
+    icon: 'images',
+    category: 'Convert',
+    gradient: 'from-[#EC4899] to-[#F43F5E]',
+    keywords: ['jpg', 'png', 'webp', 'photo', 'convert', 'image'],
+    route: '/tool/images-to-pdf',
+  },
+  {
+    id: 'pdf-to-images',
+    title: 'PDF to Images',
+    short: 'To Images',
+    description: 'Export pages as PNG or JPG in a ZIP',
+    icon: 'image',
+    category: 'Convert',
+    gradient: 'from-[#8B5CF6] to-[#EC4899]',
+    keywords: ['png', 'jpg', 'export', 'zip', 'screenshot', 'convert'],
+    route: '/tool/pdf-to-images',
+  },
+  {
+    id: 'protect',
+    title: 'Protect / Unlock',
+    short: 'Protect',
+    description: 'AES-256 passwords, remove protection',
+    icon: 'lock',
+    category: 'Secure',
+    gradient: 'from-[#64748B] to-[#334155]',
+    keywords: ['password', 'encrypt', 'decrypt', 'unlock', 'secure', 'aes'],
+    route: '/tool/protect',
+  },
+  {
+    id: 'markup',
+    title: 'Watermark & Numbers',
+    short: 'Markup',
+    description: 'Stamps and page numbers with live preview',
+    icon: 'markup',
+    category: 'Review',
+    gradient: 'from-[#F59E0B] to-[#EAB308]',
+    keywords: ['watermark', 'stamp', 'numbering', 'confidential', 'footer'],
+    route: '/tool/markup',
+  },
+  {
+    id: 'sign',
+    title: 'Sign & Annotate',
+    short: 'Sign',
+    description: 'Draw a signature, drag it into place',
+    icon: 'sign',
+    category: 'Secure',
+    gradient: 'from-[#6366F1] to-[#0EA5E9]',
+    keywords: ['signature', 'sign', 'annotate', 'note', 'initial'],
+    route: '/tool/sign',
+  },
+  {
+    id: 'reader',
+    title: 'Reader & Inspector',
+    short: 'Reader',
+    description: 'Pinch to zoom, scrub pages, read metadata',
+    icon: 'reader',
+    category: 'Review',
+    gradient: 'from-[#334155] to-[#0E7490]',
+    keywords: ['read', 'view', 'inspect', 'metadata', 'zoom', 'pages'],
+    route: '/reader',
+  },
+];
+
+export const CATEGORIES: Array<ToolCategory | 'All'> = ['All', 'Arrange', 'Optimize', 'Convert', 'Secure', 'Review'];
+
+export function toolById(id: string): ToolDefinition | undefined {
+  return TOOLS.find((tool) => tool.id === id);
+}
+
+export function searchTools(query: string, category: ToolCategory | 'All'): ToolDefinition[] {
+  const needle = query.trim().toLowerCase();
+  return TOOLS.filter((tool) => {
+    const matchesCategory = category === 'All' || tool.category === category;
+    if (!matchesCategory) return false;
+    if (needle.length === 0) return true;
+    return (
+      tool.title.toLowerCase().includes(needle) ||
+      tool.description.toLowerCase().includes(needle) ||
+      tool.category.toLowerCase().includes(needle) ||
+      tool.keywords.some((keyword) => keyword.includes(needle))
+    );
+  });
+}

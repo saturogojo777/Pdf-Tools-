@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pageforge_canvas">#0B0D12</color>
+    <color name="pageforge_surface">#131720</color>
+    <color name="pageforge_indigo">#6366F1</color>
+    <color name="pageforge_emerald">#10B981</color>
+</resources>

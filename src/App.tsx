@@ -1,0 +1,111 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { screenVariants } from '@/lib/motion';
+import { RouterProvider, useRouter } from '@/state/router';
+import { ThemeProvider } from '@/state/theme';
+import { ToastProvider } from '@/state/toast';
+import { LibraryProvider } from '@/state/library';
+import { AppShell } from '@/components/shell/AppShell';
+import { HomeScreen } from '@/screens/HomeScreen';
+import { ToolsScreen } from '@/screens/ToolsScreen';
+import { FilesScreen } from '@/screens/FilesScreen';
+import { SettingsScreen } from '@/screens/SettingsScreen';
+import { ReaderScreen } from '@/screens/ReaderScreen';
+import { MergeTool } from '@/tools/MergeTool';
+import { SplitTool } from '@/tools/SplitTool';
+import { CompressTool } from '@/tools/CompressTool';
+import { OrganizeTool } from '@/tools/OrganizeTool';
+import { ImagesToPdfTool } from '@/tools/ImagesToPdfTool';
+import { PdfToImagesTool } from '@/tools/PdfToImagesTool';
+import { ProtectTool } from '@/tools/ProtectTool';
+import { MarkupTool } from '@/tools/MarkupTool';
+import { SignTool } from '@/tools/SignTool';
+import { toolById } from '@/tools/registry';
+import { Button } from '@/components/ui/Button';
+
+const NAV_ROUTES = new Set(['/', '/tools', '/files', '/settings']);
+
+function ScreenRouter() {
+  const { path, navigate } = useRouter();
+
+  if (path === '/') return <HomeScreen />;
+  if (path === '/tools') return <ToolsScreen />;
+  if (path === '/files') return <FilesScreen />;
+  if (path === '/settings') return <SettingsScreen />;
+  if (path === '/reader') return <ReaderScreen />;
+
+  if (path.startsWith('/tool/')) {
+    const id = path.slice('/tool/'.length);
+    const tool = toolById(id);
+    if (tool) {
+      switch (tool.id) {
+        case 'merge':
+          return <MergeTool />;
+        case 'split':
+          return <SplitTool />;
+        case 'compress':
+          return <CompressTool />;
+        case 'organize':
+          return <OrganizeTool />;
+        case 'images-to-pdf':
+          return <ImagesToPdfTool />;
+        case 'pdf-to-images':
+          return <PdfToImagesTool />;
+        case 'protect':
+          return <ProtectTool />;
+        case 'markup':
+          return <MarkupTool />;
+        case 'sign':
+          return <SignTool />;
+        case 'reader':
+          return <ReaderScreen />;
+      }
+    }
+  }
+
+  return (
+    <div className="flex min-h-[70vh] flex-col items-center justify-center px-8 text-center" data-testid="not-found">
+      <p className="text-title text-ink">Screen not found</p>
+      <p className="mt-1 text-meta text-muted">That route does not exist in this offline build.</p>
+      <div className="mt-4 w-full max-w-[240px]">
+        <Button label="Back to Home" icon="home" testId="not-found-home" onClick={() => navigate('/')} />
+      </div>
+    </div>
+  );
+}
+
+function Shell() {
+  const { path } = useRouter();
+  const showNav = NAV_ROUTES.has(path) || (!path.startsWith('/tool/') && path !== '/reader');
+
+  return (
+    <AppShell showNav={showNav}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={path}
+          variants={screenVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="min-h-full"
+          data-testid={`screen-${path === '/' ? 'home' : path.replace(/^\//, '').replace(/\//g, '-')}`}
+        >
+          <ScreenRouter />
+        </motion.div>
+      </AnimatePresence>
+    </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <ThemeProvider>
+      <ToastProvider>
+        <LibraryProvider>
+          <RouterProvider>
+            <Shell />
+          </RouterProvider>
+        </LibraryProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  );
+}

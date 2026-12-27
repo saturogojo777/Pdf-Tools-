@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. Obsidian dark by default; the WebView paints the rest. -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pageforge_indigo</item>
+        <item name="colorPrimaryDark">@color/pageforge_canvas</item>
+        <item name="colorAccent">@color/pageforge_indigo</item>
+        <item name="android:windowBackground">@color/pageforge_canvas</item>
+        <item name="android:statusBarColor">@color/pageforge_canvas</item>
+        <item name="android:navigationBarColor">@color/pageforge_canvas</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="AppTheme">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/pageforge_canvas</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

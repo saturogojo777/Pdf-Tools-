@@ -1,0 +1,195 @@
+name: Android CI
+
+on:
+  push:
+    branches: ['main', 'arena/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  JAVA_VERSION: '21'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Every push: typecheck, unit/integration tests, production build, debug APK.
+  # ---------------------------------------------------------------------------
+  web-and-apk:
+    name: Web checks + debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Engine + UI tests
+        run: npm test
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK + metadata
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/pageforge-debug.apk
+          node -e '
+            const fs = require("node:fs");
+            const pkg = require("./package.json");
+            fs.writeFileSync("artifacts/metadata.json", JSON.stringify({
+              app: "PageForge",
+              version: pkg.version,
+              commit: process.env.GITHUB_SHA,
+              ref: process.env.GITHUB_REF,
+              runId: process.env.GITHUB_RUN_ID,
+              runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+              workflow: "android-ci",
+              apk: "pageforge-debug.apk",
+              timestamp: new Date().toISOString(),
+            }, null, 2) + "\n");
+          '
+          cat artifacts/metadata.json
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-debug-apk
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Pull requests / manual runs: boot an API 35 emulator, install the APK, run
+  # the Maestro smoke test and capture screenshots + logcat as artifacts.
+  # The emulator + AVD are created by the action itself (no manual avdmanager).
+  # ---------------------------------------------------------------------------
+  emulator-smoke:
+    name: Emulator smoke (API 35 + Maestro)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    needs: web-and-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: pageforge-debug-apk
+          path: artifacts
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run smoke test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -o pipefail
+            mkdir -p artifacts/screenshots artifacts/maestro
+            adb install -r artifacts/pageforge-debug.apk
+            adb shell am start -n com.pageforge.app/.MainActivity
+            sleep 6
+            adb logcat -c
+            set +e
+            maestro test e2e/maestro/smoke.yaml \
+              --test-output-dir artifacts/maestro \
+              --format junit \
+              --output artifacts/maestro/junit.xml
+            MAESTRO_STATUS=$?
+            set -e
+            adb logcat -d > artifacts/logcat.txt
+            find . -maxdepth 4 -name '*.png' -path '*maestro*' -exec cp {} artifacts/screenshots/ \; || true
+            ls -la artifacts artifacts/screenshots || true
+            echo "Maestro exit status: $MAESTRO_STATUS"
+            exit $MAESTRO_STATUS
+
+      - name: Attach run metadata
+        if: always()
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = require("./package.json");
+            fs.writeFileSync("artifacts/metadata.json", JSON.stringify({
+              app: "PageForge",
+              version: pkg.version,
+              commit: process.env.GITHUB_SHA,
+              ref: process.env.GITHUB_REF,
+              job: "emulator-smoke",
+              emulator: "API 35 · pixel_6 · x86_64",
+              maestroFlow: "e2e/maestro/smoke.yaml",
+              timestamp: new Date().toISOString(),
+            }, null, 2) + "\n");
+          '
+
+      - name: Upload emulator artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-emulator-artifacts
+          path: |
+            artifacts/
+            android/app/build/outputs/apk/debug/**
+          if-no-files-found: warn
+          retention-days: 14

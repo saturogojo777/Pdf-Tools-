@@ -1,0 +1,28 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+
+# Local verification output
+artifacts/
+coverage/
+e2e/maestro/screenshots/
+playwright-report/
+test-results/
+
+# Android build products (source tree is committed)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Logs
+npm-debug.log*
+*.log

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sharing is limited to files PageForge itself wrote. No external storage paths. -->
+    <cache-path name="shared_cache" path="." />
+    <files-path name="shared_files" path="." />
+</paths>

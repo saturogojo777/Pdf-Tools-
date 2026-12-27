@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import { shortName } from '@/lib/format';
+import { Icon, type IconName } from './Icon';
+import { PageThumb } from './PageThumb';
+
+interface FileRowProps {
+  name: string;
+  meta: string;
+  bytes?: Uint8Array | null;
+  icon?: IconName;
+  badge?: ReactNode;
+  actions?: ReactNode;
+  handle?: ReactNode;
+  onPress?: () => void;
+  testId: string;
+  compact?: boolean;
+}
+
+/** A document row with a real first-page thumbnail (or a fallback glyph). */
+export function FileRow({ name, meta, bytes, icon = 'page', badge, actions, handle, onPress, testId, compact }: FileRowProps) {
+  const body = (
+    <>
+      {bytes ? (
+        <div className={`${compact ? 'w-8' : 'w-9'} shrink-0`}>
+          <PageThumb bytes={bytes} pageIndex={0} targetWidth={44} rounded="rounded-lg" testId={`${testId}-thumb`} label={`${name} first page`} />
+        </div>
+      ) : (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-accent" aria-hidden="true">
+          <Icon name={icon} size={17} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13.5px] font-semibold leading-[18px] text-ink">{shortName(name, 30)}</span>
+          {badge}
+        </span>
+        <span className="tnum mt-0.5 block truncate text-[11px] leading-[14px] text-muted">{meta}</span>
+      </span>
+    </>
+  );
+
+  return (
+    <div
+      className="flex items-center gap-2.5 rounded-2xl border border-line bg-card p-2.5 shadow-card"
+      data-testid={testId}
+      aria-label={`${name}. ${meta}`}
+    >
+      {handle}
+      {onPress ? (
+        <button
+          type="button"
+          onClick={onPress}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          data-testid={`${testId}-open`}
+          aria-label={`Open ${name}`}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">{body}</div>
+      )}
+      {actions ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
+    </div>
+  );
+}
