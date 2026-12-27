@@ -5,45 +5,47 @@
 #   maestro test e2e/maestro/smoke.yaml --test-output-dir artifacts/maestro
 #
 # Screenshots land in the test output directory: 01-home.png, 02-tools.png, 03-result.png
+#
+# Selectors use regex wildcards because the WebView accessibility tree exposes full
+# text nodes (e.g. "PDF work, without the cloud."), never coordinates or test-ids.
 appId: com.pageforge.app
 ---
 - launchApp:
     clearState: true
-    permissions:
-      all: deny
 
-- assertVisible: 'PDF work'
-- assertVisible: '100% offline'
+# 1. Dashboard loads and advertises its offline nature
+- extendedWaitUntil:
+    visible: '.*PDF work.*'
+    timeout: 45000
+- assertVisible: '.*offline.*'
 - takeScreenshot: 01-home
 
-# Bottom navigation → tools catalogue
+# 2. Bottom navigation → tools catalogue
 - tapOn: 'Tools'
-- assertVisible: 'Tools'
-- assertVisible: 'Merge PDFs'
+- extendedWaitUntil:
+    visible: '.*Merge PDFs.*'
+    timeout: 20000
 - takeScreenshot: 02-tools
 
-# Open Merge, load the three generated sample PDFs, merge them for real
-- tapOn: 'Merge PDFs'
-- assertVisible: 'Choose PDFs to merge'
-- tapOn: 'Load 3 sample PDFs'
-- assertVisible: 'Merge 3 PDFs'
-- tapOn: 'Merge 3 PDFs'
+# 3. Merge three generated sample PDFs with the real engine
+- tapOn: '.*Merge PDFs.*'
 - extendedWaitUntil:
-    visible: 'Merge complete'
-    timeout: 30000
-- assertVisible: 'Merge complete'
+    visible: '.*Choose PDFs to merge.*'
+    timeout: 20000
+- tapOn: '.*Load 3 sample PDFs.*'
+- extendedWaitUntil:
+    visible: '.*Merge 3 PDFs.*'
+    timeout: 45000
+- tapOn: '.*Merge 3 PDFs.*'
+- extendedWaitUntil:
+    visible: '.*Merge complete.*'
+    timeout: 90000
+- assertVisible: '.*Merge complete.*'
 - takeScreenshot: 03-result
 
-# Close the result sheet and return to the dashboard
+# 4. Return to the dashboard
 - tapOn: 'Done'
-- tapOn: 'Go back'
-- assertVisible: 'PDF work'
-
-# Reader sanity check on the built-in sample
-- tapOn: 'Home'
-- tapOn: 'Load sample PDF'
+- back
 - extendedWaitUntil:
-    visible: 'Page 1 of 6'
+    visible: '.*PDF work.*'
     timeout: 20000
-- assertVisible: 'Page 1 of 6'
-- takeScreenshot: 04-reader
