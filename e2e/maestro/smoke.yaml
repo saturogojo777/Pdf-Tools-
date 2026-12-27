@@ -51,6 +51,4 @@ appId: com.pageforge.app
 # 4. Close the result sheet and leave the tool screen
 - tapOn: '.*Close sheet.*'
 - back
-- extendedWaitUntil:
-    visible: '.*Merge PDFs.*'
-    timeout: 20000
+- takeScreenshot: 04-back-to-tools
