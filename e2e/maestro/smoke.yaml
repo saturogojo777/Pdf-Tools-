@@ -37,7 +37,10 @@ appId: com.pageforge.app
 - extendedWaitUntil:
     visible: '.*Merge 3 PDFs.*'
     timeout: 45000
-- tapOn: '.*Merge 3 PDFs.*'
+- takeScreenshot: 03-loaded
+- tapOn:
+    text: '.*Merge 3 PDFs.*'
+    index: 0
 - extendedWaitUntil:
     visible: '.*Merge complete.*'
     timeout: 90000

@@ -59,7 +59,7 @@ interface ToolScreenProps {
  */
 export function ToolScreen({ title, subtitle, onBack, children, footer, actions, testId, eyebrow }: ToolScreenProps) {
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid={testId}>
+    <div className="absolute inset-0 flex min-h-0 flex-col" data-testid={testId}>
       <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} actions={actions} eyebrow={eyebrow} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-3.5">{children}</div>
       {footer ? (
