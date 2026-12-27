@@ -152,6 +152,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             # Runs under /bin/sh — keep the shell POSIX-compatible (no PIPESTATUS).
+            set +e
             mkdir -p artifacts/screenshots artifacts/maestro
             adb install -r artifacts/pageforge-debug.apk > artifacts/install.log 2>&1
             INSTALL_STATUS=$?
@@ -186,9 +187,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f artifacts/maestro/run.log ]; then
-            SUMMARY=$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -4 | tr '\n' ' ' | cut -c1-130)
+            SUMMARY="maestro: $(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -3 | tr '\n' ' ' | cut -c1-118)"
+          elif [ -f artifacts/install.log ]; then
+            SUMMARY="install: $(grep -v '^[[:space:]]*$' artifacts/install.log | tail -3 | tr '\n' ' ' | cut -c1-118)"
           else
-            SUMMARY="maestro run.log missing"
+            SUMMARY="no logs captured"
           fi
           echo "summary: $SUMMARY"
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
