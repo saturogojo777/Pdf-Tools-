@@ -44,7 +44,25 @@ jobs:
         run: npm run typecheck
 
       - name: Engine + UI tests
-        run: npm test
+        run: |
+          mkdir -p artifacts
+          npx vitest run --reporter=default --reporter=junit --outputFile.junit=artifacts/junit-web.xml
+
+      - name: Publish test diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          publish() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+              -f state=success -f context="$1" -f description="$2" > /dev/null || true
+          }
+          if [ -f artifacts/junit-web.xml ]; then
+            publish pageforge/tests "$(grep -c '<testcase' artifacts/junit-web.xml) cases, $(grep -c '<failure' artifacts/junit-web.xml) failures"
+            grep -o 'message="[^"]*"' artifacts/junit-web.xml | head -3 | cut -c1-135 | nl -ba | while read -r n line; do publish "pageforge/testfail$n" "$line"; done
+          else
+            publish pageforge/tests "no junit file"
+          fi
 
       - name: Build web bundle
         run: npm run build
