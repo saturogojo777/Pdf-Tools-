@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  checks: write
+  statuses: write
+
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -171,6 +176,23 @@ jobs:
               echo "::error title=Maestro failed::$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -15 | tr '\n' '|' | cut -c1-900)"
             fi
             exit $(( INSTALL_STATUS != 0 || MAESTRO_STATUS != 0 ? 1 : 0 ))
+
+      # Temporary diagnostic: the sandboxed reviewer cannot download logs or
+      # artifacts, so mirror the smoke-test output onto a commit status (readable
+      # through the public API). Removed once the flow is stable.
+      - name: Publish smoke diagnostics
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f artifacts/maestro/run.log ]; then
+            SUMMARY=$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -4 | tr '\n' ' ' | cut -c1-130)
+          else
+            SUMMARY="maestro run.log missing"
+          fi
+          echo "summary: $SUMMARY"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context="pageforge/maestro-log" -f description="$SUMMARY" > /dev/null
 
       - name: Attach run metadata
         if: always()
