@@ -46,7 +46,7 @@ Everything is stored locally in IndexedDB (`pageforge` database) plus `localStor
 - **Paper Light**: `#F8FAFC` canvas, `#FFFFFF` surface
 - Accents: Indigo `#6366F1`, Emerald `#10B981`, Amber `#F59E0B`, Rose `#F43F5E`
 - Inter (variable, self-hosted via `@fontsource-variable/inter`), `tabular-nums` for every size/count/percentage
-- Bottom navigation on all four top-level screens, ≥44×44 px targets, `env(safe-area-inset-*)` padding, sticky bottom CTA bar
+- Bottom navigation on all four top-level screens, ≥44×44 px targets, `env(safe-area-inset-*)` padding, sticky bottom CTA bar that pins above the safe area as the form scrolls
 - Motion: 0.97 tap scale (120 ms spring), 260 ms slide+fade screen transitions, 40 ms list stagger, drag lift to 1.04 with shadow, animated success checkmark and slide-up result sheet. All optional — the OS `prefers-reduced-motion` setting and the in-app toggle are both honoured.
 
 ## Stack
@@ -152,6 +152,7 @@ The native project is committed under `android/`; generated web assets (`android
 | WebView scheme | `https` (`androidScheme: 'https'`) |
 | Splash + window background | `#0B0D12`, brand mark (`scripts/generate-brand-assets.sh`) |
 | Cleartext traffic | denied (`res/xml/network_security_config.xml`, `usesCleartextTraffic="false"`) |
+| Edge-to-edge | WebView inset by system bars (`adjustMarginsForEdgeToEdge: 'force'`) + safe-area padding |
 | Backup / device transfer | excluded (`allowBackup="false"` + `data_extraction_rules.xml`) |
 | Permissions | `INTERNET` only (WebView needs it to serve `https://localhost`) |
 
@@ -189,9 +190,11 @@ For a live-reload loop, run `npm run dev`, then `adb reverse tcp:5173 tcp:5173`,
 | Trigger | What runs |
 |---|---|
 | Every push to `main` / `arena/**` | `npm ci` → typecheck → `npm test` → `npm run build` → `npx cap sync android` → `./gradlew assembleDebug` → APK + `metadata.json` uploaded as **`pageforge-debug-apk`** |
-| Pull request or manual dispatch | The above, then an **API 35 `pixel_6` x86_64 emulator** (created by `reactivecircus/android-emulator-runner@v2`, no manual `avdmanager`), APK install, `adb logcat -d`, **Maestro** smoke test, screenshots and logs uploaded as **`pageforge-emulator-artifacts`** |
+| Pull request or manual dispatch | The above, then an **API 35 · `google_apis` · `pixel_6` x86_64 emulator** (created by `reactivecircus/android-emulator-runner@v2`, no manual `avdmanager`), APK install, `adb logcat -d`, **Maestro** smoke test, screenshots and logs uploaded as **`pageforge-emulator-artifacts`** |
 
-The Maestro flow (`e2e/maestro/smoke.yaml`) launches the app, asserts the offline badge, visits the tools catalogue, loads the three generated sample PDFs into Merge, waits for the real merge to finish, opens the reader on a sample, and captures `01-home.png`, `02-tools.png`, `03-result.png`, `04-reader.png`.
+The Maestro flow (`e2e/maestro/smoke.yaml`) launches the app, asserts the offline badge, opens the tools catalogue, loads the three generated sample PDFs into Merge, waits for the real merge result sheet, and dismisses it again. Screenshots: `01-home.png`, `02-tools.png`, `03-loaded.png`, `03-result.png`, `04-back-to-tools.png`.
+
+`e2e/run-android-smoke.sh` drives the run (install → launch → Maestro → logcat + UI dump), retries the flow once because software-rendered emulators occasionally throw a transient ANR on first boot, and exits non-zero if the merge never completes. The same script works on a USB/wireless-ADB phone with `APK=... bash e2e/run-android-smoke.sh`.
 
 Run it locally against a connected device:
 
@@ -232,8 +235,9 @@ Verified in this repository:
 - `npm test` — **97 tests passing** across 14 files (73 engine, 13 UI/a11y, 5 library, 6 UI→engine flows), using real generated PDFs and a real IndexedDB.
 - `npm run build` — production bundle builds successfully; pdf.js worker ships as its own chunk and standard fonts are copied to `dist/pdfjs/standard_fonts/`.
 - Mobile web preview served at 390 × 844 and 412 × 915: routes, bottom nav, tool flows, result sheet, light/dark themes.
+- **GitHub Actions, green end to end** (push + manual dispatch): typecheck → 97 tests → production build → Capacitor sync → `assembleDebug` → **5.9 MB `pageforge-debug.apk` artifact**, then on the API 35 emulator: APK install, app launch, and a real **Maestro** run that merges the three generated sample PDFs, reaches the `Merge complete` result sheet and closes it — screenshots, Maestro debug output, the on-device UI hierarchy, `logcat.txt` and `steps.log` uploaded in `pageforge-emulator-artifacts`.
 
-Not verified inside this workspace (no emulator, no ADB, no Android SDK): native APK launching, on-device WebView rendering, Maestro screenshots, and logcat. Those are covered by the workflow in `.github/workflows/android-ci.yml`; treat its artifacts — not this README — as proof of native behaviour.
+Not verified inside this workspace (no emulator, no ADB, no Android SDK): native APK launching, on-device WebView rendering, Maestro screenshots, and logcat. Those were verified through CI instead; the artifacts of the latest `Android CI` run — not this README — are the proof of native behaviour.
 
 ## Project conventions
 

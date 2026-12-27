@@ -31,7 +31,7 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
   return (
     <AnimatePresence>
       {open ? (
-        <div className="absolute inset-0 z-40 flex flex-col justify-end" data-testid={`${testId}-root`}>
+        <div className="fixed inset-0 z-40 flex flex-col justify-end" data-testid={`${testId}-root`}>
           <motion.button
             type="button"
             aria-label="Close sheet"
@@ -58,7 +58,7 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
             onDragEnd={(_, info) => {
               if (info.offset.y > 110 || info.velocity.y > 620) onClose();
             }}
-            className="relative z-10 max-h-[88%] overflow-y-auto rounded-t-3xl border-t border-line bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+18px)] shadow-sheet"
+            className="relative z-10 mx-auto max-h-[88%] w-full max-w-[430px] overflow-y-auto rounded-t-3xl border-t border-line bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+18px)] shadow-sheet"
           >
             {showHandle ? (
               <div className="sticky top-0 z-10 flex justify-center bg-surface/95 pb-1 pt-2.5 backdrop-blur">

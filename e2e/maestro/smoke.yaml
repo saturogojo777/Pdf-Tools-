@@ -48,7 +48,9 @@ appId: com.pageforge.app
 - assertVisible: '.*Merge complete.*'
 - takeScreenshot: 03-result
 
-# 4. Close the result sheet and leave the tool screen
+# 4. The result sheet is viewport-anchored, so its full action set is on screen
+- assertVisible: '.*Done.*'
+- takeScreenshot: 05-result-actions
 - tapOn: '.*Close sheet.*'
 - back
 - takeScreenshot: 04-back-to-tools
