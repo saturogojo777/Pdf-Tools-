@@ -17,7 +17,8 @@ export function IconButton({ icon, label, testId, tone = 'default', size = 'md',
     danger: 'text-muted hover:text-danger',
     accent: 'text-accentink',
   };
-  const dimensions = size === 'sm' ? 'h-9 w-9' : 'h-11 w-11';
+  // Even the small variant keeps a 44x44 hit area; only the glyph shrinks.
+  const dimensions = 'h-11 w-11';
   return (
     <motion.button
       type="button"

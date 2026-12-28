@@ -194,7 +194,7 @@ export function SignaturePad({ onChange, testId }: SignaturePadProps) {
             disabled={!hasInk}
             aria-label="Undo last stroke"
             data-testid={`${testId}-undo`}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-40"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-40"
           >
             <Icon name="undo" size={15} />
           </button>
@@ -204,7 +204,7 @@ export function SignaturePad({ onChange, testId }: SignaturePadProps) {
             disabled={!hasInk}
             aria-label="Clear signature"
             data-testid={`${testId}-clear`}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-40"
           >
             <Icon name="trash" size={15} />
           </button>

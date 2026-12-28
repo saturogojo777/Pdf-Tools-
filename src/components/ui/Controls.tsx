@@ -39,7 +39,7 @@ export function Segmented<T extends string>({ options, value, onChange, testId, 
             aria-label={`${ariaLabel}: ${option.label}`}
             data-testid={`${testId}-${option.value}`}
             onClick={() => onChange(option.value)}
-            className={`relative flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
+            className={`relative flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
               active ? 'text-white' : 'text-muted hover:text-ink'
             }`}
           >
@@ -78,6 +78,7 @@ export function Toggle({ checked, onChange, label, description, testId }: Toggle
         <p className="text-[14px] font-medium leading-5 text-ink">{label}</p>
         {description ? <p className="mt-0.5 text-meta text-muted">{description}</p> : null}
       </div>
+      {/* The 30px track sits inside a 44px hit area so the switch stays thumb-sized. */}
       <button
         type="button"
         role="switch"
@@ -85,15 +86,19 @@ export function Toggle({ checked, onChange, label, description, testId }: Toggle
         aria-label={label}
         data-testid={testId}
         onClick={() => onChange(!checked)}
-        className={`relative h-[30px] w-[52px] shrink-0 rounded-full border transition-colors ${
-          checked ? 'border-accent/60 bg-accent' : 'border-line bg-surface'
-        }`}
+        className="relative flex h-11 w-[52px] shrink-0 items-center"
       >
+        <span
+          aria-hidden="true"
+          className={`absolute inset-x-0 top-1/2 h-[30px] -translate-y-1/2 rounded-full border transition-colors ${
+            checked ? 'border-accent/60 bg-accent' : 'border-line bg-surface'
+          }`}
+        />
         <motion.span
           layout
           transition={spring.lift}
-          className={`absolute top-[3px] h-[22px] w-[22px] rounded-full shadow-sm ${
-            checked ? 'left-[25px] bg-white' : 'left-[3px] bg-muted/80'
+          className={`relative h-[22px] w-[22px] rounded-full shadow-sm ${
+            checked ? 'ml-[26px] bg-white' : 'ml-[4px] bg-muted/80'
           }`}
         />
       </button>
@@ -124,7 +129,7 @@ export function Stepper({ value, min, max, onChange, label, testId, suffix }: St
           data-testid={`${testId}-decrease`}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
         >
           <Icon name="close" size={14} className="rotate-45" />
         </button>
@@ -138,7 +143,7 @@ export function Stepper({ value, min, max, onChange, label, testId, suffix }: St
           data-testid={`${testId}-increase`}
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
         >
           <Icon name="plus" size={14} />
         </button>

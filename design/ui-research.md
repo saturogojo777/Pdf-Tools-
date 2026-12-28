@@ -145,5 +145,19 @@ Second increment (same pass):
 - `src/index.css` + `tailwind.config.js` — new `accentink` token so indigo link/badge text flips
   from #A5A8FF (dark) to #4F46E5 (light) instead of failing contrast in the light palette.
 
-Still to apply: per-tool polish (params sheets, image/page grids), light-theme audit of every
-tool screen, and a channel-coded status strip on the Files screen.
+Third increment:
+
+- `src/tools/SplitTool.tsx` — approved selection strip: live count badge, chosen ranges,
+  "Select all" and a new "Clear" action (`split-clear`), both 44px tall.
+- `src/tools/ProtectTool.tsx` — password strength is a four-segment meter plus a text label
+  and character count (never colour-only).
+- `src/tools/MarkupTool.tsx` — page-number placement is a 3x2 page-position picker (real
+  radio group) instead of two segmented controls; colour swatches use the approved ring.
+- Accessibility sweep: every control is now at least 44x44 — `Button` sm, `IconButton` sm,
+  `Toggle` (30px track inside a 44px hit area), stepper buttons, search clear, inline text
+  actions, chips and segmented tabs. 21 class-level fixes, 0 remaining sub-44 controls.
+- `src/__tests__/a11y.test.tsx` — new regression suite: every control on `/`, `/tools`,
+  `/files`, `/settings`, `/tool/merge`, `/reader` must expose an accessible name, and
+  `/`, `/tools`, `/settings` must not repeat a `data-testid`.
+
+Still to apply: an inline status strip on Files, and a per-screen light-theme pass.

@@ -108,7 +108,7 @@ export function HomeScreen() {
               onClick={() => navigate('/tools')}
               data-testid="home-all-tools"
               aria-label="Browse all 10 tools"
-              className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
+              className="flex min-h-[44px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
             >
               All 10
               <Icon name="chevron-right" size={13} />
@@ -140,7 +140,7 @@ export function HomeScreen() {
                 onClick={() => navigate('/files')}
                 data-testid="home-view-files"
                 aria-label="View all files"
-                className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
+                className="flex min-h-[44px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
               >
                 Files
                 <Icon name="chevron-right" size={13} />

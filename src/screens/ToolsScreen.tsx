@@ -37,7 +37,7 @@ export function ToolsScreen() {
               onClick={() => setQuery('')}
               aria-label="Clear search"
               data-testid="tools-search-clear"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
             >
               <Icon name="close" size={14} />
             </button>
@@ -54,7 +54,7 @@ export function ToolsScreen() {
                 aria-selected={active}
                 onClick={() => setCategory(item)}
                 data-testid={`tools-filter-${item.toLowerCase()}`}
-                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
+                className={`min-h-[44px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
                   active
                     ? 'border-accent bg-accent text-white shadow-accent'
                     : 'border-line bg-surface text-muted hover:text-ink'

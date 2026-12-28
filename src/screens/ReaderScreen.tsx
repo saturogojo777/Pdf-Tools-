@@ -275,7 +275,7 @@ export function ReaderScreen() {
             onClick={resetZoom}
             data-testid="reader-fit"
             aria-label="Fit page to screen"
-            className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
+            className="min-h-[44px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
           >
             Fit page
           </button>

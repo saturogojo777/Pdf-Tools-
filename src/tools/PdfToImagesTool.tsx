@@ -160,7 +160,7 @@ export function PdfToImagesTool() {
                 onClick={() => setSelected(Array.from({ length: file.pageCount }, (_, index) => index))}
                 data-testid="pdf-to-images-all"
                 aria-label="Select all pages"
-                className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
+                className="min-h-[44px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
               >
                 All
               </button>
@@ -169,7 +169,7 @@ export function PdfToImagesTool() {
                 onClick={() => setSelected([])}
                 data-testid="pdf-to-images-none"
                 aria-label="Clear page selection"
-                className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-muted"
+                className="min-h-[44px] rounded-lg px-2 text-[11px] font-semibold text-muted"
               >
                 None
               </button>
