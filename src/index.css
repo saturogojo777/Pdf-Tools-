@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* PageForge design tokens — Obsidian Dark (default) + Paper Light */
 
 :root,

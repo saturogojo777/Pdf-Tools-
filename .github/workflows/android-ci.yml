@@ -49,6 +49,23 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
+      # Guards the bug that shipped an unstyled APK: the Tailwind entry directives
+      # were missing, so the bundle contained tokens but zero utilities.
+      - name: Assert Tailwind utilities reached the bundle
+        run: |
+          set -euo pipefail
+          CSS=$(ls dist/assets/*.css | head -1)
+          SIZE=$(wc -c < "$CSS")
+          echo "compiled css: $CSS ($SIZE bytes)"
+          if [ "$SIZE" -lt 20000 ]; then
+            echo "::error::compiled CSS is only $SIZE bytes — Tailwind utilities are missing"
+            exit 1
+          fi
+          for util in '.grid-cols-2' '.bg-surface' '.rounded-2xl' '.text-ink'; do
+            grep -q -- "$util" "$CSS" || { echo "::error::missing utility $util"; exit 1; }
+          done
+          echo "sampled utilities present in the bundle"
+
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
