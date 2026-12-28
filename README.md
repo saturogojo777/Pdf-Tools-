@@ -6,6 +6,13 @@ PageForge is a mobile-first PDF toolkit built with React, TypeScript, Tailwind C
 
 ---
 
+## Build, verify and fix (playbook)
+
+`skill.md` is a read-only workshop manual: how the APK is assembled (web bundle → `cap sync` →
+Gradle), the six-rung verification ladder (typecheck → tests → bundle checks → APK inspection
+→ emulator smoke → device), the triage table for broken builds, and the case study of the
+unstyled-APK bug that shipped because the CSS bundle was never inspected.
+
 ## Table of contents
 
 1. [What it does](#what-it-does)
