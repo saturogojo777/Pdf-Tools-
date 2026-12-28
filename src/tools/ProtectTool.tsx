@@ -238,11 +238,22 @@ export function ProtectTool() {
               />
               {userPassword.length > 0 ? (
                 <div>
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-line/70">
-                    <div className={`h-full rounded-full ${strength.tone}`} style={{ width: `${strength.pct}%` }} />
+                  {/* Approved strength meter: four segments, plus a non-colour label. */}
+                  <div className="flex gap-1.5" data-testid="protect-strength-meter" aria-hidden="true">
+                    {[0, 1, 2, 3].map((segment) => (
+                      <span
+                        key={segment}
+                        className={`h-1.5 flex-1 rounded-full transition-colors ${
+                          strength.pct > segment * 25 ? strength.tone : 'bg-line/70'
+                        }`}
+                      />
+                    ))}
                   </div>
-                  <p className="mt-1 text-[10.5px] text-muted" data-testid="protect-strength">
-                    Strength: {strength.label}
+                  <p className="mt-1.5 flex items-center justify-between text-[10.5px] text-muted">
+                    <span data-testid="protect-strength">
+                      Strength: <span className="font-semibold text-ink">{strength.label}</span>
+                    </span>
+                    <span className="tnum">{userPassword.length} characters</span>
                   </p>
                 </div>
               ) : null}

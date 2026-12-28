@@ -237,9 +237,17 @@ export function SplitTool() {
             />
           ) : null}
 
-          <div className="flex items-center justify-between px-0.5">
-            <p className="text-[11px] font-medium text-muted">
-              {sorted.length > 0 ? `Selected ${formatPageRanges(sorted)}` : 'No pages selected'}
+          {/* Approved selection strip: live count, the chosen ranges, and both bulk actions. */}
+          <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface px-2.5 py-2">
+            <span
+              className="tnum flex h-8 min-w-8 items-center justify-center rounded-lg border border-accent/30 bg-accent-soft px-1.5 text-[12px] font-semibold text-accentink"
+              data-testid="split-selected-count"
+              aria-label={`${sorted.length} pages selected`}
+            >
+              {sorted.length}
+            </span>
+            <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted">
+              {sorted.length > 0 ? formatPageRanges(sorted) : 'No pages selected'}
             </p>
             <button
               type="button"
@@ -252,9 +260,23 @@ export function SplitTool() {
               }}
               data-testid="split-select-all"
               aria-label="Select all pages"
-              className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
+              className="min-h-[36px] shrink-0 rounded-lg px-2 text-[11px] font-semibold text-accentink"
             >
               Select all
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelected([]);
+                setRangeText('');
+                setRangeError(undefined);
+              }}
+              disabled={sorted.length === 0}
+              data-testid="split-clear"
+              aria-label="Clear page selection"
+              className="min-h-[36px] shrink-0 rounded-lg px-2 text-[11px] font-semibold text-muted transition-colors hover:text-ink disabled:opacity-40"
+            >
+              Clear
             </button>
           </div>
 

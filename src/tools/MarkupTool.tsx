@@ -288,7 +288,9 @@ export function MarkupTool() {
                       aria-pressed={colorIndex === index}
                       data-testid={`markup-color-${entry.name.toLowerCase()}`}
                       className={`h-9 w-9 rounded-xl border-2 transition-transform active:scale-95 ${
-                        colorIndex === index ? 'border-ink' : 'border-transparent'
+                        colorIndex === index
+                          ? 'border-white ring-2 ring-accent ring-offset-2 ring-offset-surface'
+                          : 'border-transparent'
                       }`}
                       style={{ backgroundColor: entry.css }}
                     />
@@ -318,33 +320,42 @@ export function MarkupTool() {
               <Slider label="Size" value={numberSize} min={6} max={24} onChange={setNumberSize} display={`${numberSize} pt`} testId="markup-number-size" />
               <Slider label="Margin" value={marginPt} min={8} max={72} onChange={setMarginPt} display={`${marginPt} pt`} testId="markup-number-margin" />
               <div>
-                <p className="mb-1.5 text-[12px] font-medium text-ink">Horizontal</p>
-                <Segmented<'left' | 'center' | 'right'>
-                  options={[
-                    { value: 'left', label: 'Left' },
-                    { value: 'center', label: 'Centre' },
-                    { value: 'right', label: 'Right' },
-                  ]}
-                  value={horizontal}
-                  onChange={setHorizontal}
-                  testId="markup-number-horizontal"
-                  ariaLabel="Horizontal position"
-                  compact
-                />
-              </div>
-              <div>
-                <p className="mb-1.5 text-[12px] font-medium text-ink">Vertical</p>
-                <Segmented<'top' | 'bottom'>
-                  options={[
-                    { value: 'top', label: 'Top' },
-                    { value: 'bottom', label: 'Bottom' },
-                  ]}
-                  value={vertical}
-                  onChange={setVertical}
-                  testId="markup-number-vertical"
-                  ariaLabel="Vertical position"
-                  compact
-                />
+                <p className="mb-1.5 text-[12px] font-medium text-ink">Position</p>
+                {/* Approved 3x2 page-position picker: tap where the number should sit. */}
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Page number position">
+                  {(['top', 'bottom'] as const).flatMap((row) =>
+                    (['left', 'center', 'right'] as const).map((column) => {
+                      const activePosition = vertical === row && horizontal === column;
+                      return (
+                        <button
+                          key={`${row}-${column}`}
+                          type="button"
+                          role="radio"
+                          aria-checked={activePosition}
+                          aria-label={`${row === 'top' ? 'Top' : 'Bottom'} ${column === 'center' ? 'centre' : column}`}
+                          data-testid={`markup-position-${row}-${column}`}
+                          onClick={() => {
+                            setVertical(row);
+                            setHorizontal(column);
+                          }}
+                          className={`relative h-12 rounded-xl border transition-colors ${
+                            activePosition ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/40'
+                          }`}
+                        >
+                          <span className="absolute inset-2 rounded-md border border-line/70" aria-hidden="true" />
+                          <span
+                            className={`absolute h-1.5 w-4 rounded-full ${
+                              activePosition ? 'bg-accent' : 'bg-muted/50'
+                            } ${row === 'top' ? 'top-3' : 'bottom-3'} ${
+                              column === 'left' ? 'left-3.5' : column === 'right' ? 'right-3.5' : 'left-1/2 -translate-x-1/2'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
               </div>
             </div>
           )}
