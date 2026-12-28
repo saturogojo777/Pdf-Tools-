@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PageForge — approved UI direction</title>
+<style>
+  :root{
+    --canvas:#0B0D12; --surface:#131720; --line:#1C2230;
+    --text:#F4F6FB; --muted:#9AA4B2; --dim:#6B7686;
+    --indigo:#6366F1; --emerald:#10B981; --amber:#F59E0B; --rose:#F43F5E;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--canvas); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; padding:28px 20px 72px;
+  }
+  header{max-width:1180px;margin:0 auto 28px}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;
+    color:var(--emerald);border:1px solid rgba(16,185,129,.35);
+    background:rgba(16,185,129,.10);padding:6px 12px;border-radius:999px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--emerald)}
+  h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:18px 0 10px;font-weight:800}
+  h1 span{color:var(--muted);font-weight:600}
+  .lede{color:var(--muted);font-size:15px;line-height:1.6;max-width:74ch;margin:0}
+  .rules{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .rule{font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);padding:6px 11px;border-radius:999px}
+  h2{max-width:1180px;margin:40px auto 16px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);font-weight:700}
+  .grid{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+  .shot{background:#080A0F;display:block;border-bottom:1px solid var(--line)}
+  .shot img{display:block;width:100%;height:auto}
+  .meta{padding:14px 16px 16px}
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .num{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+  .pick{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--emerald);border:1px solid rgba(16,185,129,.35);border-radius:999px;padding:3px 8px}
+  .meta h3{margin:6px 0 3px;font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .route{font-size:11px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .note{margin:9px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+  .note b{color:var(--text);font-weight:600}
+  footer{max-width:1180px;margin:44px auto 0;color:var(--dim);font-size:12px;line-height:1.7;border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<header>
+  <span class="eyebrow"><span class="dot"></span>Approved direction · 18 screens</span>
+  <h1>PageForge <span>— every page, every state</span></h1>
+  <p class="lede">Har screen ke do options generate hue the; aapne jo chuna wahi neeche pin hai. Ye file design reference hai —
+  implementation hand-coded React/Tailwind hogi, koi external asset ya CDN nahi.</p>
+  <div class="rules">
+    <span class="rule">44×44 min targets</span>
+    <span class="rule">sheet footer pinned</span>
+    <span class="rule">visible close (X)</span>
+    <span class="rule">tabular numerals</span>
+    <span class="rule">safe-area aware</span>
+    <span class="rule">reduced-motion safe</span>
+    <span class="rule">status never colour-only</span>
+  </div>
+</header>
+
+<h2>Shell &amp; navigation</h2>
+<div class="grid">
+  <article class="card"><span class="shot"><img src="mockups/01-home.jpg" alt="Home dashboard, dark theme" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">01 · HOME</span><span class="pick">chosen 1/2</span></div>
+    <h3>Home dashboard</h3><div class="route">/</div>
+    <p class="note">Display headline + 2×2 quick tools + <b>stat strip</b> (On device / Uploaded 0) + recent files. Nav pill on the active tab.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/02-tools.jpg" alt="Tools catalogue" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">02 · TOOLS</span><span class="pick">chosen 1/2</span></div>
+    <h3>Tools catalogue</h3><div class="route">/tools</div>
+    <p class="note">Search + filter chips + 10 cards. Countline <b>“10 tools · all local”</b> doubles as the privacy signal.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/13-files.jpg" alt="Files screen" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">13 · FILES</span><span class="pick">chosen 2/2</span></div>
+    <h3>Files</h3><div class="route">/files</div>
+    <p class="note">Grouped by Today / Earlier, 72px rows, swipe-left reveals delete. Output files carry a Compressed / Merged tag.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/14-settings.jpg" alt="Settings screen" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">14 · SETTINGS</span><span class="pick">chosen 2/2</span></div>
+    <h3>Settings</h3><div class="route">/settings</div>
+    <p class="note">Appearance (Dark/Light/System), storage bar with legend, privacy switches, about. Analytics row shows <b>“None collected”</b> disabled.</p></div></article>
+</div>
+
+<h2>Tools</h2>
+<div class="grid">
+  <article class="card"><span class="shot"><img src="mockups/03-merge.jpg" alt="Merge tool with result sheet" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">03 · MERGE + RESULT</span><span class="pick">chosen 1/2</span></div>
+    <h3>Merge + result sheet</h3><div class="route">/tool/merge</div>
+    <p class="note">Ordered list with drag handles; sheet shows check, <b>Pages / Size / Saved</b> stats, pinned Save, Share + Preview, close X.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/04-split.jpg" alt="Split tool" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">04 · SPLIT</span><span class="pick">chosen 2/2</span></div>
+    <h3>Split / extract</h3><div class="route">/tool/split</div>
+    <p class="note">Mode chips → thumbnail multi-select with check badges → range field; sticky CTA reads the live count.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/05-compress.jpg" alt="Compress tool" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">05 · COMPRESS</span><span class="pick">chosen 2/2</span></div>
+    <h3>Compress</h3><div class="route">/tool/compress</div>
+    <p class="note">Preset radio cards with <b>real estimated sizes</b> and a reduction meter; CTA repeats the target size.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/06-organize.jpg" alt="Organize pages" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">06 · ORGANIZE</span><span class="pick">chosen 2/2</span></div>
+    <h3>Organize pages</h3><div class="route">/tool/organize</div>
+    <p class="note">Long-press drag with lifted card + dashed drop zone; per-page rotate / duplicate / delete badges.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/07-images-to-pdf.jpg" alt="Images to PDF" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">07 · IMAGES → PDF</span><span class="pick">chosen 1/2</span></div>
+    <h3>Images to PDF</h3><div class="route">/tool/images-to-pdf</div>
+    <p class="note">Numbered photo grid (order = page order), page size + orientation rows, dashed “Add photos” tile.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/08-pdf-to-images.jpg" alt="PDF to Images" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">08 · PDF → IMAGES</span><span class="pick">chosen 2/2</span></div>
+    <h3>PDF to Images</h3><div class="route">/tool/pdf-to-images</div>
+    <p class="note">White page previews, PNG/JPEG segmented control, quality slider, 1×/2×/3× scale chips, live size estimate.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/09-protect.jpg" alt="Protect PDF" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">09 · PROTECT</span><span class="pick">chosen 1/2</span></div>
+    <h3>Protect</h3><div class="route">/tool/protect</div>
+    <p class="note">Add / Remove segmented mode, masked fields with reveal, 4-segment strength meter, permission switches. Remove is <b>not</b> one-tap.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/10-markup.jpg" alt="Watermark tool" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">10 · WATERMARK</span><span class="pick">chosen 2/2</span></div>
+    <h3>Watermark</h3><div class="route">/tool/markup</div>
+    <p class="note">Live page preview with diagonal watermark; colour swatches, opacity + size sliders, 3×3 position picker.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/11-sign.jpg" alt="Sign PDF" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">11 · SIGN</span><span class="pick">chosen 1/2</span></div>
+    <h3>Sign</h3><div class="route">/tool/sign</div>
+    <p class="note">Draw / Type / Saved modes, signature pad with undo + clear, signature placed in a draggable dashed box on the page.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/12-reader.jpg" alt="PDF reader" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">12 · READER</span><span class="pick">chosen 1/2</span></div>
+    <h3>Reader</h3><div class="route">/reader</div>
+    <p class="note">Distraction-free page canvas, floating “3 / 6” counter, thumbnail strip + zoom controls, nothing overlaps the text.</p></div></article>
+</div>
+
+<h2>Themes &amp; states</h2>
+<div class="grid">
+  <article class="card"><span class="shot"><img src="mockups/15-home-light.jpg" alt="Home, light theme" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">15 · HOME (LIGHT)</span><span class="pick">chosen 1/2</span></div>
+    <h3>Paper light theme</h3><div class="route">theme: light</div>
+    <p class="note">Separate light palette (#F6F7FB canvas, white cards, #E4E7EF hairlines) — not an inverted dark theme.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/16-empty-state.jpg" alt="Empty state" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">16 · EMPTY</span><span class="pick">chosen 2/2</span></div>
+    <h3>Empty state</h3><div class="route">/files (no files)</div>
+    <p class="note">Illustration + one primary “Choose a PDF” + sample-file link + read-only reassurance line.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/17-processing.jpg" alt="Processing state" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">17 · PROGRESS</span><span class="pick">chosen 1/2</span></div>
+    <h3>Processing</h3><div class="route">any tool, running</div>
+    <p class="note"><b>Determinate</b> ring + page counter + step list driven by real engine callbacks. No fake spinner, no fake percent.</p></div></article>
+
+  <article class="card"><span class="shot"><img src="mockups/18-error.jpg" alt="Error state" loading="lazy" /></span>
+    <div class="meta"><div class="row"><span class="num">18 · ERROR</span><span class="pick">chosen 2/2</span></div>
+    <h3>Error</h3><div class="route">any tool, failure</div>
+    <p class="note">Inline rose card (app never “crashes”), plain-language cause, Try again + Pick another file, collapsible technical details.</p></div></article>
+</div>
+
+<footer>
+  Research basis: NN/g on bottom sheets, intepocket on sheet accessibility, envydesign sheet-height patterns,
+  thumb-zone studies (parachutedesign, socialscript), 2025–26 mobile UX checklists (ux-design-agency, designstudiouiux).
+  Full notes and the per-screen spec live in <code>design/ui-research.md</code>.
+</footer>
+</body>
+</html>
