@@ -41,7 +41,7 @@ export function FileRow({ name, meta, bytes, icon = 'page', badge, actions, hand
 
   return (
     <div
-      className="flex items-center gap-2.5 rounded-2xl border border-line bg-card p-2.5 shadow-card"
+      className="flex items-center gap-2.5 rounded-[18px] border border-line bg-surface p-2.5 shadow-card"
       data-testid={testId}
       aria-label={`${name}. ${meta}`}
     >

@@ -44,16 +44,16 @@ export function BottomNav() {
                 <motion.span
                   layoutId="nav-active-pill"
                   transition={spring.layout}
-                  className="absolute inset-x-2 inset-y-0.5 rounded-xl border border-accent/25 bg-accent-soft"
+                  className="absolute inset-x-1.5 inset-y-0.5 rounded-2xl bg-accent shadow-accent"
                   aria-hidden="true"
                 />
               ) : null}
-              <span className={`relative z-10 transition-colors ${active ? 'text-[#A5A8FF]' : 'text-muted'}`}>
+              <span className={`relative z-10 transition-colors ${active ? 'text-white' : 'text-muted'}`}>
                 <Icon name={tab.icon} size={20} strokeWidth={active ? 2.1 : 1.8} />
               </span>
               <span
                 className={`relative z-10 text-[10px] font-semibold leading-[12px] tracking-[0.01em] transition-colors ${
-                  active ? 'text-ink' : 'text-muted'
+                  active ? 'text-white' : 'text-muted'
                 }`}
               >
                 {tab.label}

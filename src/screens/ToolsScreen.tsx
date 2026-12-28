@@ -54,9 +54,9 @@ export function ToolsScreen() {
                 aria-selected={active}
                 onClick={() => setCategory(item)}
                 data-testid={`tools-filter-${item.toLowerCase()}`}
-                className={`min-h-[34px] shrink-0 rounded-full border px-3 text-[12px] font-semibold transition-colors ${
+                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
                   active
-                    ? 'border-accent/40 bg-accent-soft text-[#A5A8FF]'
+                    ? 'border-accent bg-accent text-white shadow-accent'
                     : 'border-line bg-surface text-muted hover:text-ink'
                 }`}
               >
@@ -68,15 +68,19 @@ export function ToolsScreen() {
       </header>
 
       <div className="px-4 pb-6 pt-3">
-        <p className="mb-3 text-meta text-muted" data-testid="tools-count">
-          {results.length} {results.length === 1 ? 'tool' : 'tools'}
-          {category !== 'All' ? ` in ${category}` : ''}
+        <p className="mb-3 flex items-center gap-1.5 text-meta text-muted" data-testid="tools-count">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+          <span className="tnum">
+            {results.length} {results.length === 1 ? 'tool' : 'tools'}
+            {category !== 'All' ? ` in ${category}` : ''}
+          </span>
+          <span className="text-muted/70">· all local</span>
         </p>
         {results.length > 0 ? (
-          <motion.div variants={listContainer} initial="initial" animate="animate" className="space-y-2">
+          <motion.div variants={listContainer} initial="initial" animate="animate" className="grid grid-cols-2 gap-2.5">
             {results.map((tool) => (
               <motion.div key={tool.id} variants={listItem}>
-                <ToolCard tool={tool} layout="row" onPress={() => navigate(tool.route)} />
+                <ToolCard tool={tool} layout="grid" onPress={() => navigate(tool.route)} />
               </motion.div>
             ))}
           </motion.div>

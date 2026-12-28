@@ -43,7 +43,7 @@ export default {
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       fontSize: {
-        display: ['28px', { lineHeight: '32px', letterSpacing: '-0.022em', fontWeight: '650' }],
+        display: ['34px', { lineHeight: '36px', letterSpacing: '-0.032em', fontWeight: '740' }],
         title: ['16px', { lineHeight: '21px', letterSpacing: '-0.011em', fontWeight: '600' }],
         body: ['14px', { lineHeight: '20px', letterSpacing: '-0.006em' }],
         meta: ['12px', { lineHeight: '16px', letterSpacing: '0.002em' }],

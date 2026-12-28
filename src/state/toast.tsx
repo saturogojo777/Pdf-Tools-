@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { spring } from '@/lib/motion';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -18,6 +19,12 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 const MAX_TOASTS = 3;
+
+const TONE: Record<ToastTone, { icon: IconName; accent: string; text: string }> = {
+  success: { icon: 'check', accent: 'bg-success', text: 'text-success' },
+  error: { icon: 'warning', accent: 'bg-danger', text: 'text-danger' },
+  info: { icon: 'info', accent: 'bg-accent', text: 'text-accent' },
+};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -62,23 +69,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, y: 10, scale: 0.97 }}
               transition={spring.sheet}
               onClick={() => dismiss(toast.id)}
-              className="pointer-events-auto w-full max-w-[360px] rounded-2xl border border-line bg-card/95 px-4 py-3 text-left shadow-lift backdrop-blur-xl"
+              className="pointer-events-auto relative w-full max-w-[360px] overflow-hidden rounded-2xl border border-line bg-card/95 py-2.5 pl-3.5 pr-3 text-left shadow-lift backdrop-blur-xl"
               data-testid={`toast-${toast.tone}`}
               aria-label={`${toast.title}. Dismiss notification`}
             >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
-                    toast.tone === 'success' ? 'bg-success' : toast.tone === 'error' ? 'bg-danger' : 'bg-accent'
-                  }`}
-                />
-                <span className="min-w-0">
+              {/* Approved status language: icon + text + a 3px tone bar, never colour alone. */}
+              <span className={`absolute inset-y-0 left-0 w-[3px] ${TONE[toast.tone].accent}`} aria-hidden="true" />
+              <span className="flex items-start gap-2.5">
+                <span className={`mt-0.5 shrink-0 ${TONE[toast.tone].text}`} aria-hidden="true">
+                  <Icon name={TONE[toast.tone].icon} size={15} strokeWidth={2.2} />
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-semibold leading-[18px] text-ink">{toast.title}</span>
                   {toast.message ? (
                     <span className="mt-0.5 block text-meta leading-[16px] text-muted">{toast.message}</span>
                   ) : null}
                 </span>
-              </div>
+                <span className="mt-0.5 shrink-0 text-muted" aria-hidden="true">
+                  <Icon name="close" size={13} />
+                </span>
+              </span>
             </motion.button>
           ))}
         </AnimatePresence>

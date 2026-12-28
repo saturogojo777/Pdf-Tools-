@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createSamplePdf } from '@/engine/sample';
 import { detectEncryption } from '@/engine/security';
 import { loadPdf } from '@/engine/pdfdoc';
@@ -67,6 +67,19 @@ export function FilesScreen() {
 
   const usagePercent = Math.min(100, (totalBytes / STORAGE_CAP) * 100);
 
+  // Approved Files design: grouped by day so long lists stay scannable.
+  const groups = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const midnight = startOfToday.getTime();
+    const today = visible.filter((doc) => doc.createdAt >= midnight);
+    const earlier = visible.filter((doc) => doc.createdAt < midnight);
+    return [
+      { label: 'Today', docs: today },
+      { label: 'Earlier', docs: earlier },
+    ].filter((group) => group.docs.length > 0);
+  }, [visible]);
+
   return (
     <div className="pb-6" data-testid="files-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
@@ -123,7 +136,12 @@ export function FilesScreen() {
         <div className="mt-3">
           {visible.length > 0 ? (
             <motion.div variants={listContainer} initial="initial" animate="animate" className="space-y-2">
-              {visible.map((doc) => (
+              {groups.map((group) => (
+                <div key={group.label} className="space-y-2">
+                  <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">
+                    {group.label}
+                  </p>
+                  {group.docs.map((doc) => (
                 <motion.div key={doc.id} variants={listItem}>
                   <FileRow
                     name={doc.name}
@@ -131,8 +149,8 @@ export function FilesScreen() {
                     icon={doc.kind === 'output' ? 'sparkles' : 'page'}
                     badge={
                       doc.kind === 'output' ? (
-                        <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-[#A5A8FF]">
-                          New
+                        <span className="rounded-full border border-success/25 bg-success-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-success">
+                          Output
                         </span>
                       ) : null
                     }
@@ -151,6 +169,8 @@ export function FilesScreen() {
                     }
                   />
                 </motion.div>
+                  ))}
+                </div>
               ))}
             </motion.div>
           ) : loading ? (

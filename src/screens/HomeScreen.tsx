@@ -12,6 +12,7 @@ import { FileRow } from '@/components/ui/FileRow';
 import { ToolCard } from '@/components/ui/ToolCard';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Controls';
+import { StatStrip } from '@/components/ui/StatStrip';
 import { SectionHeader } from '@/components/shell/Shell';
 import { TOOLS } from '@/tools/registry';
 
@@ -85,10 +86,15 @@ export function HomeScreen() {
           </p>
         </motion.div>
 
-        <div className="mt-5 grid grid-cols-3 gap-2" data-testid="home-stats">
-          <Stat label="Files" value={`${documents.length}`} testId="home-stat-files" />
-          <Stat label="On device" value={formatBytes(totalBytes)} testId="home-stat-storage" />
-          <Stat label="Uploaded" value="0" tone="success" testId="home-stat-uploads" />
+        <div className="mt-5">
+          <StatStrip
+            testId="home-stats"
+            items={[
+              { label: 'Files', value: `${documents.length}`, icon: 'files', testId: 'home-stat-files' },
+              { label: 'On device', value: formatBytes(totalBytes), icon: 'page', testId: 'home-stat-storage' },
+              { label: 'Uploaded', value: '0', icon: 'shield', tone: 'success', testId: 'home-stat-uploads' },
+            ]}
+          />
         </div>
       </div>
 
@@ -212,27 +218,6 @@ export function HomeScreen() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tone = 'default',
-  testId,
-}: {
-  label: string;
-  value: string;
-  tone?: 'default' | 'success';
-  testId: string;
-}) {
-  return (
-    <div className="rounded-xl border border-line bg-surface/80 px-2.5 py-2">
-      <p className="text-[9.5px] font-semibold uppercase tracking-[0.07em] text-muted">{label}</p>
-      <p className={`tnum mt-0.5 text-[14px] font-semibold leading-5 ${tone === 'success' ? 'text-success' : 'text-ink'}`} data-testid={testId}>
-        {value}
-      </p>
     </div>
   );
 }

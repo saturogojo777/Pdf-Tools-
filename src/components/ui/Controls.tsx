@@ -40,14 +40,14 @@ export function Segmented<T extends string>({ options, value, onChange, testId, 
             data-testid={`${testId}-${option.value}`}
             onClick={() => onChange(option.value)}
             className={`relative flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
-              active ? 'text-ink' : 'text-muted hover:text-ink'
+              active ? 'text-white' : 'text-muted hover:text-ink'
             }`}
           >
             {active ? (
               <motion.span
                 layoutId={`${testId}-active`}
                 transition={spring.layout}
-                className="absolute inset-0 rounded-xl border border-line bg-card shadow-card"
+                className="absolute inset-0 rounded-xl bg-accent shadow-accent"
               />
             ) : null}
             <span className="relative z-10 flex items-center gap-1.5">

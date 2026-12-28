@@ -114,3 +114,21 @@ counts, real byte sizes, real compression ratios), and no mockup pixels are ship
 - Sheets → `src/components/ui/Sheet.tsx` (already portal-based, pinned footer, visible close).
 - Motion → `src/lib/motion.ts` (shared durations/easings; add reduced-motion guard).
 - Every interactive element keeps `data-testid` + `aria-label`; Maestro flow stays id-based.
+
+## 6. Implementation status
+
+Applied in code (commit `feat(ui): approved visual direction`):
+
+- `tailwind.config.js` — display type scale raised to 34/36px, tight tracking (hero headline).
+- `src/components/ui/StatStrip.tsx` — new: one raised surface, hairline-divided cells, icon + label +
+  tabular value. Home now uses Files / On device / Uploaded in that strip.
+- `src/components/ui/Controls.tsx` — `Segmented` active state is the filled indigo pill from the mockups.
+- `src/components/shell/BottomNav.tsx` — active tab is a filled indigo pill with white icon + label.
+- `src/components/ui/ToolCard.tsx` — grid cards sit on `surface` (#131720) with 40px icon tiles.
+- `src/screens/ToolsScreen.tsx` — two-column grid, filled indigo filter chips, countline
+  “N tools · all local” with the emerald dot.
+- `src/screens/FilesScreen.tsx` — rows grouped under Today / Earlier, output tag restyled.
+- `src/state/toast.tsx` — icon + 3px tone bar status pill (never colour alone), dismiss glyph.
+
+Still to apply: light-theme tool screens, pinned-CTA consistency on every tool, reader control
+bar, settings storage legend, empty/error/progress panels.

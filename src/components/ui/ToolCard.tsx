@@ -21,19 +21,19 @@ export function ToolCard({ tool, onPress, layout = 'row' }: ToolCardProps) {
         transition={spring.press}
         data-testid={testId}
         aria-label={`Open ${tool.title}. ${tool.description}`}
-        className="group relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-2xl border border-line bg-card p-3 text-left shadow-card"
+        className="group relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card"
       >
         <span
-          className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white shadow-sm`}
+          className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white shadow-sm`}
           aria-hidden="true"
         >
           <Icon name={tool.icon} size={17} strokeWidth={2} />
         </span>
         <span className="mt-3 block">
-          <span className="block text-[13.5px] font-semibold leading-[18px] tracking-[-0.01em] text-ink">
+          <span className="block text-[14.5px] font-semibold leading-[19px] tracking-[-0.012em] text-ink">
             {tool.short}
           </span>
-          <span className="mt-0.5 block truncate text-[11px] leading-[14px] text-muted">
+          <span className="mt-1 block truncate text-[11.5px] leading-[15px] text-muted">
             {tool.description}
           </span>
         </span>
@@ -49,7 +49,7 @@ export function ToolCard({ tool, onPress, layout = 'row' }: ToolCardProps) {
       transition={spring.press}
       data-testid={testId}
       aria-label={`Open ${tool.title}. ${tool.description}`}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-3 text-left shadow-card"
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left shadow-card"
     >
       <span
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white`}
