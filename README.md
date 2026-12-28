@@ -131,6 +131,20 @@ Rules the code follows:
 - Errors are typed (`PdfError`) and mapped to friendly sentences by `describeError`.
 - Screens compose tools; tools compose the UI kit; nothing reads PDF bytes outside `engine/`.
 
+## Download the APK (no login needed)
+
+CI publishes the debug build as a release asset on every manual run, so this link always
+downloads the newest APK directly:
+
+**<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
+
+1. Open the link on the phone (or transfer the file).
+2. Android asks to allow installs from this source — allow it for the browser/Files app.
+3. Open `pageforge-debug.apk` → Install → open PageForge.
+
+It is an unsigned **debug** build (`com.pageforge.app`, minSdk 23) for testing, not a Play
+Store release. Release page: <https://github.com/saturogojo777/Pdf-Tools-/releases/tag/apk-latest>.
+
 ## Android: build and install
 
 Requirements: JDK 21, Android SDK Platform 35 + build-tools, Node 22.

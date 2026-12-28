@@ -14,6 +14,7 @@ import { EmptyState, Segmented } from '@/components/ui/Controls';
 import { FileRow } from '@/components/ui/FileRow';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
+import { StatusStrip } from '@/components/ui/StatusStrip';
 import { PdfPicker } from '@/components/PdfPicker';
 
 const STORAGE_CAP = 200 * 1024 * 1024;
@@ -26,6 +27,8 @@ export function FilesScreen() {
   const [adding, setAdding] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [importStatus, setImportStatus] = useState<{ count: number; name: string } | null>(null);
+  const [warningDismissed, setWarningDismissed] = useState(false);
 
   const visible = filter === 'all' ? documents : documents.filter((doc) => doc.kind === 'output');
   const pendingDoc = documents.find((doc) => doc.id === pendingDelete) ?? null;
@@ -48,7 +51,10 @@ export function FilesScreen() {
       }
     }
     setAdding(false);
-    if (added > 0) toast.push({ title: added === 1 ? 'File added' : `${added} files added`, tone: 'success' });
+    if (added > 0) {
+      setImportStatus({ count: added, name: files[0]?.name ?? '' });
+      toast.push({ title: added === 1 ? 'File added' : `${added} files added`, tone: 'success' });
+    }
   };
 
   const loadSample = async () => {
@@ -109,6 +115,33 @@ export function FilesScreen() {
       </header>
 
       <div className="px-4 pt-3">
+        {/* Approved inline status strips — the space is reserved above the list, never over it. */}
+        {usagePercent >= 80 && !warningDismissed ? (
+          <div className="mb-2.5">
+            <StatusStrip
+              tone="warn"
+              title="Storage almost full"
+              detail={`${formatBytes(totalBytes)} of ${formatBytes(STORAGE_CAP)} used. Delete old files to keep room for new exports.`}
+              onDismiss={() => setWarningDismissed(true)}
+              testId="files-storage-warning"
+            />
+          </div>
+        ) : null}
+        {importStatus ? (
+          <div className="mb-2.5">
+            <StatusStrip
+              tone="success"
+              title={
+                importStatus.count === 1
+                  ? `${importStatus.name} added`
+                  : `${importStatus.count} files added`
+              }
+              detail="Stored in private app storage · nothing was uploaded"
+              onDismiss={() => setImportStatus(null)}
+              testId="files-import-status"
+            />
+          </div>
+        ) : null}
         <PdfPicker
           onFiles={handleFiles}
           multiple

@@ -14,6 +14,9 @@ env:
   NODE_VERSION: '22'
   JAVA_VERSION: '21'
 
+permissions:
+  contents: write
+
 jobs:
   # ---------------------------------------------------------------------------
   # Every push: typecheck, unit/integration tests, production build, debug APK.
@@ -104,6 +107,23 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
+
+      # Artifacts need a GitHub login to download; a release asset does not, so a
+      # manual run leaves a permanently installable APK behind.
+      - name: Publish installable APK to a release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          NOTES="Debug APK v${VERSION} built from ${GITHUB_SHA:0:7} by Android CI run ${GITHUB_RUN_ID}.
+
+          Install: download pageforge-debug.apk, allow installs from this source when Android asks, then open the file.
+          Unsigned debug build for testing — not a Play Store release."
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "PageForge debug APK" --prerelease --notes "$NOTES"
+          gh release edit apk-latest --notes "$NOTES"
+          gh release upload apk-latest artifacts/pageforge-debug.apk --clobber
 
   # ---------------------------------------------------------------------------
   # Pull requests / manual runs: boot an API 35 emulator, install the APK, run

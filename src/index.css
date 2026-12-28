@@ -17,12 +17,12 @@
 }
 
 :root[data-theme='light'] {
-  --pf-canvas: 248 250 252; /* #F8FAFC */
+  --pf-canvas: 246 247 251; /* #F6F7FB — approved Paper canvas */
   --pf-surface: 255 255 255; /* #FFFFFF */
   --pf-card: 255 255 255;
-  --pf-line: 226 232 240;
-  --pf-text: 15 23 42;
-  --pf-muted: 100 116 139;
+  --pf-line: 228 231 239; /* #E4E7EF */
+  --pf-text: 15 20 32; /* #0F1420 */
+  --pf-muted: 91 100 116; /* #5B6474 */
   --pf-hairline: rgba(15, 23, 42, 0.07);
   --pf-accent-ink: 79 70 229; /* #4F46E5 */
   --pf-viewport: 231 235 242; /* paper-tinted stage for white pages */
