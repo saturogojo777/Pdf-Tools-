@@ -145,6 +145,11 @@ downloads the newest APK directly:
 
 **<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
 
+The asset is rebuilt on every manual CI run and carries `versionName` from `package.json`
+(currently **1.0.1**, `versionCode 2`). Settings → About shows the exact version + commit, so
+you can confirm you are running the newest build. If an older install lingers, uninstall it
+once, then install the fresh APK.
+
 1. Open the link on the phone (or transfer the file).
 2. Android asks to allow installs from this source — allow it for the browser/Files app.
 3. Open `pageforge-debug.apk` → Install → open PageForge.

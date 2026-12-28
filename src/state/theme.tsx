@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MotionConfig, useReducedMotion } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 
 export type ThemeMode = 'dark' | 'light';
 export type MotionMode = 'system' | 'reduced' | 'full';
@@ -45,6 +47,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.dataset.theme = settings.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', settings.theme === 'dark' ? '#0B0D12' : '#F6F7FB');
+    // Native polish: system status bar icons follow the app palette.
+    if (Capacitor.isNativePlatform()) {
+      void StatusBar.setStyle({ style: settings.theme === 'dark' ? Style.Dark : Style.Light }).catch(() => {
+        /* plugin unavailable (web/dev): the CSS theme still applies */
+      });
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {

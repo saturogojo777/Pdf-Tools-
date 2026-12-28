@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '@/App';
 import { TOOLS } from '@/tools/registry';
+
+// Read the real version so bumping package.json never breaks this test.
+const APP_VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
 
 const setRoute = (hash: string) => {
   window.location.hash = hash;
@@ -116,7 +120,7 @@ describe('theme and motion preferences', () => {
     });
     fireEvent.click(screen.getByTestId('settings-theme-light'));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
-    expect(screen.getByTestId('settings-version').textContent).toContain('v1.0.0');
+    expect(screen.getByTestId('settings-version').textContent).toContain(`v${APP_VERSION}`);
   });
 });
 

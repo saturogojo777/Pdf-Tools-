@@ -45,6 +45,41 @@ body,
   height: 100%;
 }
 
+/* ---------------------------------------------------------------
+   Native shell behaviour: no text selection on chrome, no long-press
+   callout, no double-tap zoom delay, no drag-ghost on images.
+   Text fields opt back in below.
+   --------------------------------------------------------------- */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+button,
+[role='button'],
+[role='tab'],
+[role='switch'],
+[role='radio'] {
+  touch-action: manipulation;
+}
+
+img,
+canvas,
+svg {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
 body {
   margin: 0;
   background-color: rgb(var(--pf-canvas));

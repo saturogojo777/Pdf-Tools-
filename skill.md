@@ -276,6 +276,13 @@ L5 device pass confirms the pixels. Otherwise say "not verified" — never imply
 - `assertVisible '.*Done.*'` on the merged result is **known-flaky** on the software-rendered
   emulator — deliberately removed; do not re-add.
 - Manifest screenshot names: `01-home.png` … `04-back-to-tools.png`.
+- `versionName`/`versionCode` live in `android/app/build.gradle` **and** `package.json`; bump both
+  (1.0.1 / 2 today) so an over-install is clean and Settings → About identifies the build.
+- `@capacitor/status-bar` is wired in `src/state/theme.tsx`: `Style.Dark` for the obsidian theme,
+  `Style.Light` for Paper, guarded by `Capacitor.isNativePlatform()` so the web build is untouched.
+- Tailwind runs with `future: { hoverOnlyWhenSupported: true }` and the stylesheet disables text
+  selection / long-press callout on chrome (`input`, `textarea`, `.selectable` opt back in) —
+  these two are what stop the APK from feeling like a web page.
 
 ---
 
