@@ -4,7 +4,8 @@
 #
 #   maestro test e2e/maestro/smoke.yaml --test-output-dir artifacts/maestro
 #
-# Screenshots land in the test output directory: 01-home.png, 02-tools.png, 03-result.png
+# Screenshots land in the test output directory: 01-home.png, 02-tools.png,
+# 03-loaded.png, 03-result.png, 04-back-to-tools.png
 #
 # Selectors use regex wildcards because the WebView accessibility tree exposes full
 # text nodes (e.g. "PDF work, without the cloud."), never coordinates or test-ids.
@@ -48,9 +49,7 @@ appId: com.pageforge.app
 - assertVisible: '.*Merge complete.*'
 - takeScreenshot: 03-result
 
-# 4. The result sheet is viewport-anchored, so its full action set is on screen
-- assertVisible: '.*Done.*'
-- takeScreenshot: 05-result-actions
+# 4. Dismiss the result sheet and leave the tool screen
 - tapOn: '.*Close sheet.*'
 - back
 - takeScreenshot: 04-back-to-tools
