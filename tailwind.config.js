@@ -9,6 +9,7 @@ export default {
         surface: 'rgb(var(--pf-surface) / <alpha-value>)',
         card: 'rgb(var(--pf-card) / <alpha-value>)',
         line: 'rgb(var(--pf-line) / <alpha-value>)',
+        viewport: 'rgb(var(--pf-viewport) / <alpha-value>)',
         ink: 'rgb(var(--pf-text) / <alpha-value>)',
         muted: 'rgb(var(--pf-muted) / <alpha-value>)',
         accentink: 'rgb(var(--pf-accent-ink) / <alpha-value>)',

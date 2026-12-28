@@ -174,7 +174,7 @@ export function ReaderScreen() {
         }
       />
 
-      <div className="relative flex-1 overflow-hidden bg-[#07090D] px-3 py-3">
+      <div className="relative flex-1 overflow-hidden bg-viewport px-3 py-3">
         <div className="mx-auto h-full max-w-[430px]">
           {error ? (
             <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3 text-[12px] text-muted" data-testid="reader-error">
@@ -372,7 +372,7 @@ function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: Re
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full min-h-[320px] items-center justify-center overflow-hidden rounded-2xl bg-[#04060A]"
+      className="relative flex h-full min-h-[320px] items-center justify-center overflow-hidden rounded-2xl bg-viewport"
       style={{ touchAction: 'none' }}
       data-testid="reader-page"
       onPointerDown={(event) => {

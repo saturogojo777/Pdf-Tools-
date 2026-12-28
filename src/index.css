@@ -10,6 +10,7 @@
   --pf-muted: 154 164 178; /* #9AA4B2 */
   --pf-hairline: rgba(255, 255, 255, 0.06);
   --pf-accent-ink: 165 168 255; /* #A5A8FF */
+  --pf-viewport: 7 9 13; /* #07090D — canvas behind PDF pages */
   --pf-overlay: rgba(4, 6, 10, 0.72);
   --pf-grid: rgba(255, 255, 255, 0.035);
   color-scheme: dark;
@@ -24,6 +25,7 @@
   --pf-muted: 100 116 139;
   --pf-hairline: rgba(15, 23, 42, 0.07);
   --pf-accent-ink: 79 70 229; /* #4F46E5 */
+  --pf-viewport: 231 235 242; /* paper-tinted stage for white pages */
   --pf-overlay: rgba(15, 23, 42, 0.4);
   --pf-grid: rgba(15, 23, 42, 0.04);
   color-scheme: light;
