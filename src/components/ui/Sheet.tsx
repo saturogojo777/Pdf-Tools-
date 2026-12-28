@@ -1,5 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { overlayVariants, sheetVariants } from '@/lib/motion';
 
 interface SheetProps {
@@ -12,6 +13,22 @@ interface SheetProps {
   showHandle?: boolean;
   /** Pinned action row below the scrollable content (stays on screen). */
   footer?: ReactNode;
+}
+
+/** Created once and never removed, so portal teardown can never race React commits. */
+let portalHost: HTMLElement | null = null;
+
+function getPortalHost(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  if (!portalHost || !portalHost.isConnected) {
+    portalHost = document.getElementById('sheet-root');
+    if (!portalHost) {
+      portalHost = document.createElement('div');
+      portalHost.id = 'sheet-root';
+      document.body.appendChild(portalHost);
+    }
+  }
+  return portalHost;
 }
 
 /** Bottom sheet with spring entrance, drag-to-dismiss and focus containment. */
@@ -30,9 +47,13 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
     };
   }, [open, onClose]);
 
-  return (
-    <AnimatePresence>
-      {open ? (
+  const host = getPortalHost();
+  if (!host || !open) return null;
+
+  // Portalled outside the app shell so no transformed/scrollable ancestor can clip
+  // or offset the dialog: it is always positioned against the real viewport.
+  return createPortal(
+    <>
         <div className="fixed inset-0 z-40 flex flex-col justify-end" data-testid={`${testId}-root`}>
           <motion.button
             type="button"
@@ -41,7 +62,6 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
             variants={overlayVariants}
             initial="initial"
             animate="animate"
-            exit="exit"
             onClick={onClose}
             className="absolute inset-0 bg-[var(--pf-overlay)] backdrop-blur-[2px]"
           />
@@ -53,7 +73,6 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
             variants={sheetVariants}
             initial="initial"
             animate="animate"
-            exit="exit"
             drag="y"
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.5 }}
@@ -77,7 +96,7 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
             )}
           </motion.div>
         </div>
-      ) : null}
-    </AnimatePresence>
+    </>,
+    host,
   );
 }

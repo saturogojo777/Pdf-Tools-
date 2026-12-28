@@ -4,9 +4,16 @@
  */
 import { afterEach, vi } from 'vitest';
 
+let cleanupDom: (() => void) | undefined;
+
 if (typeof window !== 'undefined') {
   // Real IndexedDB semantics in DOM tests, backed by an in-memory implementation.
   await import('fake-indexeddb/auto');
+  // Vitest runs without globals, so Testing Library's implicit auto-cleanup is not
+  // registered. Unmount every tree explicitly before wiping the DOM; otherwise
+  // React keeps references to removed nodes (and to portalled dialogs).
+  const { cleanup } = await import('@testing-library/react');
+  cleanupDom = cleanup;
 }
 
 const isDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -82,6 +89,7 @@ if (isDom) {
 
 afterEach(() => {
   if (isDom) {
+    cleanupDom?.();
     document.body.innerHTML = '';
   }
 });
