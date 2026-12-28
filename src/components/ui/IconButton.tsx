@@ -15,7 +15,7 @@ export function IconButton({ icon, label, testId, tone = 'default', size = 'md',
   const tones: Record<string, string> = {
     default: 'text-muted hover:text-ink',
     danger: 'text-muted hover:text-danger',
-    accent: 'text-[#A5A8FF]',
+    accent: 'text-accentink',
   };
   const dimensions = size === 'sm' ? 'h-9 w-9' : 'h-11 w-11';
   return (

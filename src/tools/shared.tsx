@@ -41,21 +41,46 @@ export function Rejections({ items, onDismiss }: { items: { name: string; messag
   );
 }
 
+/** Approved error state: inline card, plain-language cause, details on demand. */
 export function ErrorBanner({ error }: { error: ToolErrorState | null }) {
+  const [showDetails, setShowDetails] = useState(false);
   if (!error) return null;
   return (
-    <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3" role="alert" data-testid="tool-error">
-      <div className="flex items-start gap-2.5">
-        <Icon name="warning" size={16} className="mt-[1px] shrink-0 text-danger" />
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-semibold text-ink">{error.title}</p>
+    <div className="overflow-hidden rounded-2xl border border-danger/30 bg-danger-soft" role="alert" data-testid="tool-error">
+      <div className="flex items-start gap-2.5 p-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-danger/30 bg-danger/15 text-danger">
+          <Icon name="warning" size={16} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-semibold leading-[18px] text-ink">{error.title}</p>
           <p className="mt-0.5 text-[11.5px] leading-[16px] text-muted">{error.message}</p>
         </div>
       </div>
+      <button
+        type="button"
+        onClick={() => setShowDetails((open) => !open)}
+        aria-expanded={showDetails}
+        aria-label={showDetails ? 'Hide technical details' : 'Show technical details'}
+        data-testid="tool-error-details"
+        className="flex min-h-[38px] w-full items-center justify-between border-t border-danger/20 px-3 text-[11px] font-semibold text-muted transition-colors hover:text-ink"
+      >
+        Technical details
+        <Icon name="chevron-right" size={13} className={showDetails ? 'rotate-90 transition-transform' : 'transition-transform'} />
+      </button>
+      {showDetails ? (
+        <p className="border-t border-danger/20 px-3 py-2 font-mono text-[10.5px] leading-[15px] text-muted" data-testid="tool-error-code">
+          code: {error.code} · logged on this device only
+        </p>
+      ) : null}
     </div>
   );
 }
 
+/**
+ * Approved processing state: a determinate ring bound to the engine's own
+ * progress fraction, the engine's own status label, and a plain-language
+ * reassurance line. No fake spinner, no invented percentage.
+ */
 export function RunningPanel({
   progress,
   label,
@@ -65,22 +90,43 @@ export function RunningPanel({
   label: string;
   testId?: string;
 }) {
+  const clamped = Math.min(1, Math.max(0, progress));
+  const percent = Math.round(clamped * 100);
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
   return (
-    <div className="rounded-2xl border border-line bg-card p-3" data-testid={testId}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+    <div className="rounded-2xl border border-line bg-surface p-3.5" data-testid={testId}>
+      <div className="flex items-center gap-3.5">
+        <div className="relative h-[64px] w-[64px] shrink-0" data-testid={`${testId}-ring`}>
+          <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90" aria-hidden="true">
+            <circle cx="32" cy="32" r={radius} fill="none" stroke="rgb(var(--pf-line))" strokeWidth="5" />
+            <circle
+              cx="32"
+              cy="32"
+              r={radius}
+              fill="none"
+              stroke="#6366F1"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - clamped)}
+            />
+          </svg>
+          <span className="tnum absolute inset-0 flex items-center justify-center text-[15px] font-semibold text-ink">
+            {percent}%
           </span>
-          {label || 'Processing locally'}
-        </span>
-        <span className="flex items-center gap-1 text-[10.5px] text-muted">
-          <Icon name="cloud-off" size={11} />
-          on device
-        </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-semibold leading-[18px] text-ink">{label || 'Processing locally'}</p>
+          <p className="mt-1 flex items-center gap-1 text-[10.5px] text-muted">
+            <Icon name="shield" size={11} className="text-success" />
+            On this device · nothing uploaded
+          </p>
+          <div className="mt-2">
+            <ProgressBar value={clamped} testId={`${testId}-bar`} />
+          </div>
+        </div>
       </div>
-      <ProgressBar value={progress} label="Progress" testId={`${testId}-bar`} />
     </div>
   );
 }

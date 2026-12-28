@@ -200,7 +200,8 @@ export function ReaderScreen() {
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-30 border-t border-line/80 bg-canvas/95 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2.5 backdrop-blur-xl">
+      <div className="sticky bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
+        <div className="rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lift backdrop-blur-xl">
         {info?.encrypted ? (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-2.5 py-1.5" data-testid="reader-encrypted">
             <Icon name="lock" size={12} className="text-warn" />
@@ -274,10 +275,11 @@ export function ReaderScreen() {
             onClick={resetZoom}
             data-testid="reader-fit"
             aria-label="Fit page to screen"
-            className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-[#A5A8FF]"
+            className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
           >
             Fit page
           </button>
+        </div>
         </div>
       </div>
 

@@ -303,7 +303,7 @@ export function Badge({
 }) {
   const tones: Record<string, string> = {
     neutral: 'border-line bg-surface text-muted',
-    accent: 'border-accent/30 bg-accent-soft text-[#A5A8FF]',
+    accent: 'border-accent/30 bg-accent-soft text-accentink',
     success: 'border-success/30 bg-success-soft text-success',
     warn: 'border-warn/30 bg-warn-soft text-warn',
     danger: 'border-danger/30 bg-danger-soft text-danger',
@@ -334,12 +334,13 @@ export function EmptyState({ icon, title, description, action, secondary, testId
   return (
     <div
       data-testid={testId}
-      className={`flex flex-col items-center rounded-2xl border border-dashed border-line bg-surface/60 px-5 text-center ${
+      className={`flex flex-col items-center rounded-3xl border border-line bg-surface px-5 text-center ${
         compact ? 'py-6' : 'py-9'
       }`}
     >
-      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-card text-accent">
-        <Icon name={icon} size={22} />
+      <span className="relative mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/25 bg-accent-soft text-accent">
+        <span className="absolute -inset-2 rounded-3xl bg-accent/5" aria-hidden="true" />
+        <Icon name={icon} size={24} className="relative" />
       </span>
       <p className="text-title text-ink">{title}</p>
       <p className="mt-1 max-w-[280px] text-meta leading-[17px] text-muted">{description}</p>

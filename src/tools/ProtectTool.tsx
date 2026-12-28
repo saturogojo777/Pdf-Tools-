@@ -314,7 +314,7 @@ export function ProtectTool() {
                         onClick={() => void checkPassword()}
                         aria-label="Verify password"
                         data-testid="unlock-verify"
-                        className="flex h-9 shrink-0 items-center rounded-lg px-2 text-[11px] font-semibold text-[#A5A8FF]"
+                        className="flex h-9 shrink-0 items-center rounded-lg px-2 text-[11px] font-semibold text-accentink"
                       >
                         Verify
                       </button>

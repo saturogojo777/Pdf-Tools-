@@ -99,7 +99,7 @@ export function MergeTool() {
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2.5" data-testid="merge-summary">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-[#A5A8FF]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accentink">
               <Icon name="merge" size={16} />
             </span>
             <div className="min-w-0 flex-1">

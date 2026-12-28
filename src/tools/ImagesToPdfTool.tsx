@@ -144,7 +144,7 @@ export function ImagesToPdfTool() {
               onClick={() => inputRef.current?.click()}
               data-testid="images-add"
               aria-label="Add more images"
-              className="min-h-[32px] rounded-lg px-2 text-[11.5px] font-semibold text-[#A5A8FF]"
+              className="min-h-[32px] rounded-lg px-2 text-[11.5px] font-semibold text-accentink"
             >
               + Add
             </button>

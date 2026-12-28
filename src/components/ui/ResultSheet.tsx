@@ -201,7 +201,7 @@ function Stat({
   const tones: Record<string, string> = {
     default: 'text-ink',
     success: 'text-success',
-    accent: 'text-[#A5A8FF]',
+    accent: 'text-accentink',
     muted: 'text-muted',
   };
   return (

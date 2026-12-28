@@ -120,7 +120,7 @@ export function ToolsScreen() {
             onClick={() => navigate('/tool/merge')}
             data-testid="tools-try-merge"
             aria-label="Try merging sample PDFs"
-            className="mt-2.5 flex min-h-[40px] items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 text-[12.5px] font-semibold text-[#A5A8FF]"
+            className="mt-2.5 flex min-h-[40px] items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 text-[12.5px] font-semibold text-accentink"
           >
             Try Merge with samples
             <Icon name="arrow-right" size={14} />

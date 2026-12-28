@@ -252,7 +252,7 @@ export function SplitTool() {
               }}
               data-testid="split-select-all"
               aria-label="Select all pages"
-              className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-[#A5A8FF]"
+              className="min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
             >
               Select all
             </button>

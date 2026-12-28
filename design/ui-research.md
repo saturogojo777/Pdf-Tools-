@@ -130,5 +130,20 @@ Applied in code (commit `feat(ui): approved visual direction`):
 - `src/screens/FilesScreen.tsx` — rows grouped under Today / Earlier, output tag restyled.
 - `src/state/toast.tsx` — icon + 3px tone bar status pill (never colour alone), dismiss glyph.
 
-Still to apply: light-theme tool screens, pinned-CTA consistency on every tool, reader control
-bar, settings storage legend, empty/error/progress panels.
+Second increment (same pass):
+
+- `src/components/ui/Controls.tsx` — `EmptyState` is now the approved empty-state card: solid
+  surface, tinted indigo ring around the icon, no dashed border.
+- `src/tools/shared.tsx` — `RunningPanel` is a determinate ring (SVG bound to the engine's own
+  progress fraction) + percent + engine label + "On this device · nothing uploaded";
+  `ErrorBanner` is the approved inline error card with a rose icon tile and a collapsible
+  "Technical details" row that prints the real error code.
+- `src/screens/ReaderScreen.tsx` — bottom controls are a floating rounded bar with the page
+  scrubber, page counter, file size and zoom cluster inside it.
+- `src/screens/SettingsScreen.tsx` — storage now has a stacked, two-segment bar with a legend
+  (Imported / Created here) built from real byte totals per document kind.
+- `src/index.css` + `tailwind.config.js` — new `accentink` token so indigo link/badge text flips
+  from #A5A8FF (dark) to #4F46E5 (light) instead of failing contrast in the light palette.
+
+Still to apply: per-tool polish (params sheets, image/page grids), light-theme audit of every
+tool screen, and a channel-coded status strip on the Files screen.

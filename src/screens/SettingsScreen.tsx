@@ -16,6 +16,9 @@ const COMMIT_SHA = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'loc
 export function SettingsScreen() {
   const { theme, motion: motionMode, setTheme, setMotion, reducedMotion } = useTheme();
   const { documents, totalBytes, clear } = useLibrary();
+  const inputBytes = documents.filter((doc) => doc.kind === 'input').reduce((sum, doc) => sum + doc.size, 0);
+  const outputBytes = documents.filter((doc) => doc.kind === 'output').reduce((sum, doc) => sum + doc.size, 0);
+  const inputShare = totalBytes > 0 ? (inputBytes / totalBytes) * 100 : 0;
   const toast = useToast();
   const [confirmClear, setConfirmClear] = useState(false);
   const [test, setTest] = useState<SelfTestReport | null>(null);
@@ -92,6 +95,29 @@ export function SettingsScreen() {
               {totalBytes > 0 ? 'Local only' : 'Empty'}
             </Badge>
           </div>
+          {totalBytes > 0 ? (
+            <>
+              <div
+                className="mt-3 flex h-2 overflow-hidden rounded-full bg-line/70"
+                role="img"
+                aria-label={`${formatBytes(inputBytes)} of imported files, ${formatBytes(outputBytes)} created here`}
+                data-testid="settings-storage-bar"
+              >
+                <span className="h-full bg-accent" style={{ width: `${inputShare}%` }} />
+                <span className="h-full bg-success" style={{ width: `${100 - inputShare}%` }} />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  Imported {formatBytes(inputBytes)}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+                  Created here {formatBytes(outputBytes)}
+                </span>
+              </div>
+            </>
+          ) : null}
           <div className="mt-3">
             <Button
               label="Clear all files"

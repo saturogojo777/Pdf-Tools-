@@ -108,7 +108,7 @@ export function HomeScreen() {
               onClick={() => navigate('/tools')}
               data-testid="home-all-tools"
               aria-label="Browse all 10 tools"
-              className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-[#A5A8FF]"
+              className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
             >
               All 10
               <Icon name="chevron-right" size={13} />
@@ -140,7 +140,7 @@ export function HomeScreen() {
                 onClick={() => navigate('/files')}
                 data-testid="home-view-files"
                 aria-label="View all files"
-                className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-[#A5A8FF]"
+                className="flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
               >
                 Files
                 <Icon name="chevron-right" size={13} />
@@ -158,7 +158,7 @@ export function HomeScreen() {
                   icon={doc.kind === 'output' ? 'sparkles' : 'page'}
                   badge={
                     doc.kind === 'output' ? (
-                      <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-[#A5A8FF]">
+                      <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-accentink">
                         New
                       </span>
                     ) : null
@@ -195,7 +195,7 @@ export function HomeScreen() {
                 onClick={() => navigate('/tools')}
                 data-testid="home-browse-tools"
                 aria-label="Browse tools"
-                className="min-h-[44px] px-2 text-meta font-semibold text-[#A5A8FF]"
+                className="min-h-[44px] px-2 text-meta font-semibold text-accentink"
               >
                 Browse all tools
               </button>

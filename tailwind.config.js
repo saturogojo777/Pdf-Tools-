@@ -11,6 +11,7 @@ export default {
         line: 'rgb(var(--pf-line) / <alpha-value>)',
         ink: 'rgb(var(--pf-text) / <alpha-value>)',
         muted: 'rgb(var(--pf-muted) / <alpha-value>)',
+        accentink: 'rgb(var(--pf-accent-ink) / <alpha-value>)',
         accent: {
           DEFAULT: '#6366F1',
           soft: 'rgba(99, 102, 241, 0.14)',
