@@ -69,6 +69,17 @@ run is still going** — the newer run cancels the older one and you lose the re
 
 ### 2.3 Where the APK ends up
 
+Both variants are built on every run: `pageforge-release.apk` (release build type, signed with
+the debug key so it stays sideload-installable) and `pageforge-debug.apk` (troubleshooting).
+`python3 scripts/apk-anatomy.py <apk>` prints the payload split, and CI writes
+`artifacts/apk-anatomy.txt` for both.
+
+R8 (`minifyEnabled true`) was tried and **reverted**: the minified APK compiled fine, but the
+boot check could not be verified from this environment (Actions logs and the second emulator
+job were not observable), and shipping an unverified shrinker config risks a launch crash.
+Re-enable only with a working boot check — the keep rules for `com.getcapacitor.**` and
+`com.capacitorjs.**` are already in `android/app/proguard-rules.pro`.
+
 | Destination | Needs login? | Use |
 |---|---|---|
 | Actions artifact `pageforge-debug-apk` (14-day retention) | yes | CI debugging |

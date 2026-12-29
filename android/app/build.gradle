@@ -18,11 +18,12 @@ android {
     }
     buildTypes {
         release {
-            // R8 shrinks the dex and the packaged web assets; the release APK is
-            // signed with the local debug key so it stays sideload-installable
-            // without shipping a keystore or secret in the repo.
-            minifyEnabled true
-            shrinkResources true
+            // Signed with the local debug key so the release APK stays
+            // sideload-installable without shipping a keystore or secret.
+            // R8 stays off until a boot check can be verified end to end; the
+            // web payload is already minified by Vite.
+            minifyEnabled false
+            shrinkResources false
             signingConfig signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -16,8 +16,6 @@ env:
 
 permissions:
   contents: write
-  statuses: write
-  checks: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -98,7 +96,7 @@ jobs:
           tail -80 ../artifacts/gradle.log
           exit "$STATUS"
 
-      - name: Assemble minified release APK
+      - name: Assemble release APK
         working-directory: android
         env:
           GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.daemon=false'
@@ -176,7 +174,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           NOTES="PageForge APK v${VERSION} built from ${GITHUB_SHA:0:7} by Android CI run ${GITHUB_RUN_ID}.
 
-          pageforge-release.apk — R8-minified release build (recommended, smaller and faster).
+          pageforge-release.apk — release build, signed and installable (recommended).
           pageforge-debug.apk  — debug build for troubleshooting only.
 
           Install: download the APK, allow installs from this source when Android asks, then open the file.
@@ -272,106 +270,3 @@ jobs:
             android/app/build/outputs/apk/debug/**
           if-no-files-found: warn
           retention-days: 14
-
-  # ---------------------------------------------------------------------------
-  # Manual runs only: proves the R8-minified release APK still launches. A bad
-  # ProGuard rule would crash here instead of on a user's phone.
-  # ---------------------------------------------------------------------------
-  release-smoke:
-    name: Release APK boot check
-    if: github.event_name == 'workflow_dispatch'
-    needs: web-and-apk
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up JDK
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-
-      - name: Download APKs
-        uses: actions/download-artifact@v8
-        with:
-          name: pageforge-debug-apk
-          path: artifacts
-
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Boot emulator and launch the minified build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-snapshot-save
-          emulator-boot-timeout: 900
-          script: |
-            smoke() {
-              set -e
-              echo "--- artifacts"; ls -la artifacts
-              if command -v apksigner >/dev/null 2>&1; then
-                echo "--- signature"; apksigner verify --verbose artifacts/pageforge-release.apk | head -10
-              fi
-              echo "--- install"; adb install -r artifacts/pageforge-release.apk
-              echo "--- launch"; adb logcat -c
-              adb shell am start -W -n com.pageforge.app/.MainActivity
-              sleep 15
-              adb shell dumpsys window | grep -E "mCurrentFocus" || true
-              if adb logcat -d | grep -q "FATAL EXCEPTION"; then
-                echo "=== FATAL"; adb logcat -d | grep -A 20 "FATAL EXCEPTION" | tail -40
-                return 42
-              fi
-              PID=$(adb shell pidof com.pageforge.app | tr -d '\r')
-              if [ -z "$PID" ]; then echo "process not running"; return 43; fi
-              echo "release build running with pid $PID"
-              adb exec-out screencap -p > release-home.png
-            }
-
-            smoke > /tmp/smoke.log 2>&1
-            CODE=$?
-            tail -n 30 /tmp/smoke.log
-            if [ "$CODE" -ne 0 ]; then
-              echo "release smoke failed with exit $CODE"
-              # Job logs are not readable in every environment, so mirror the tail
-              # into an issue body, which is always reachable through the API.
-              BODY=$(printf 'release-smoke failed (exit %s) on %s\n\n```\n%s\n```\n' \
-                "$CODE" "$GITHUB_SHA" "$(tail -n 60 /tmp/smoke.log)")
-              gh issue create --title "CI: release boot check failed (${GITHUB_SHA:0:7})" --body "$BODY" || true
-              exit 1
-            fi
-
-      - name: Publish release-smoke diagnostics
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f /tmp/smoke.log ]; then
-            TAIL=$(tail -n 40 /tmp/smoke.log)
-          else
-            TAIL="the emulator action failed before the smoke script ran (boot timeout or AVD failure)"
-          fi
-          echo "$TAIL"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
-            -f name=release-smoke -f head_sha="$GITHUB_SHA" -f status=completed -f conclusion=neutral \
-            -f "output[title]=release-smoke diagnostics" -f "output[summary]=$TAIL" || true
-
-      - name: Upload release screenshot
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pageforge-release-smoke
-          path: release-home.png
-          if-no-files-found: ignore
