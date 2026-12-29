@@ -17,6 +17,7 @@ env:
 permissions:
   contents: write
   statuses: write
+  checks: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -314,9 +315,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          avd-name: pageforge-release
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-snapshot-save
+          emulator-boot-timeout: 900
           script: |
             smoke() {
               set -e
@@ -351,6 +352,21 @@ jobs:
               gh issue create --title "CI: release boot check failed (${GITHUB_SHA:0:7})" --body "$BODY" || true
               exit 1
             fi
+
+      - name: Publish release-smoke diagnostics
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/smoke.log ]; then
+            TAIL=$(tail -n 40 /tmp/smoke.log)
+          else
+            TAIL="the emulator action failed before the smoke script ran (boot timeout or AVD failure)"
+          fi
+          echo "$TAIL"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+            -f name=release-smoke -f head_sha="$GITHUB_SHA" -f status=completed -f conclusion=neutral \
+            -f "output[title]=release-smoke diagnostics" -f "output[summary]=$TAIL" || true
 
       - name: Upload release screenshot
         if: always()
