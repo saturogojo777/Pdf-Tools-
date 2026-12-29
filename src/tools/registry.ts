@@ -14,6 +14,7 @@ export type ToolId =
   | 'extract-images'
   | 'repair'
   | 'metadata'
+  | 'compare'
   | 'reader';
 
 export type ToolCategory = 'Arrange' | 'Optimize' | 'Convert' | 'Secure' | 'Review';
@@ -179,6 +180,17 @@ export const TOOLS: ToolDefinition[] = [
     gradient: 'from-[#64748B] to-[#0EA5E9]',
     keywords: ['title', 'author', 'subject', 'keywords', 'properties', 'details'],
     route: '/tool/metadata',
+  },
+  {
+    id: 'compare',
+    title: 'Compare PDFs',
+    short: 'Compare',
+    description: 'Two files, page by page differences',
+    icon: 'eye',
+    category: 'Review',
+    gradient: 'from-[#0EA5E9] to-[#6366F1]',
+    keywords: ['diff', 'difference', 'versions', 'changes', 'review'],
+    route: '/tool/compare',
   },
   {
     id: 'reader',

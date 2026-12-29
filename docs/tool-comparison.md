@@ -126,6 +126,10 @@ last 2–3 signature PNGs in the existing `fileStore` would close that gap cheap
 | 9 | **Haptics** (`@capacitor/haptics`, opt-in) | native feel, matches our "no web-feel" rule | S | independent |
 | 10 | Find-in-document, compare-two-PDFs | nice-to-have | L | — |
 
+> Both of #10 were built afterwards: reader search (`src/engine/textSearch.ts` +
+> find sheet in `src/screens/ReaderScreen.tsx`) and the Compare tool
+> (`src/engine/compare.ts` + `src/tools/CompareTool.tsx`).
+
 Fix #7 first (it is a bug, not a feature). #1 is the headline feature gap. #2/#3/#5 are
 afternoon-sized wins that also make the tool grid feel complete (9 → 12 tools).
 
@@ -157,7 +161,7 @@ code (nothing copied from the AGPL/GPL sources):
 | 8 | Signature reuse (newest three, on-device, unique ids) | `src/lib/signatures.ts`, `src/tools/SignTool.tsx` |
 | 9 | Haptics on success/error (native only, never throws) | `src/lib/haptics.ts`, `src/hooks/useToolRun.ts` |
 
-Registry went from 10 to 14 tools. Regression tests: `condense.test.ts`, `new-tools.test.ts`,
+Registry went from 10 to 15 tools (compare added last). Regression tests: `condense.test.ts`, `new-tools.test.ts`,
 `textLayout.test.ts`, `signatures.test.ts`, updated `security.test.ts` and `app.test.tsx`.
 
 ## 7. What was *not* done

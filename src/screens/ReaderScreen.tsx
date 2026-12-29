@@ -2,7 +2,9 @@ import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { inspectPdf, type InspectResult } from '@/engine/inspect';
 import { describeError } from '@/engine/errors';
-import { renderPageToCanvas } from '@/engine/render';
+import { getDocumentProxy, renderPageToCanvas } from '@/engine/render';
+import { describeSearch, findMatches, type PageText, type SearchOutcome } from '@/engine/textSearch';
+import { layoutTextItems } from '@/engine/textLayout';
 import { enqueueRender } from '@/lib/renderQueue';
 import { clamp, formatBytes, formatDate, pluralize } from '@/lib/format';
 import { saveFile } from '@/lib/download';
@@ -10,7 +12,7 @@ import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
 import { useToast } from '@/state/toast';
 import { Button } from '@/components/ui/Button';
-import { EmptyState, Skeleton } from '@/components/ui/Controls';
+import { EmptyState, Field, Skeleton } from '@/components/ui/Controls';
 import { FileRow } from '@/components/ui/FileRow';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -34,6 +36,12 @@ export function ReaderScreen() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [metaOpen, setMetaOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pageTexts, setPageTexts] = useState<PageText[] | null>(null);
+  const [indexing, setIndexing] = useState<{ page: number; total: number } | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchRun = useRef(0);
   const [loadingDoc, setLoadingDoc] = useState(false);
 
   const doc = useMemo(() => documents.find((entry) => entry.id === id) ?? null, [documents, id]);
@@ -138,6 +146,49 @@ export function ReaderScreen() {
     );
   }
 
+  /** Builds the text index once per document, page by page, on demand. */
+  const ensureTextIndex = useCallback(async () => {
+    if (!bytes || pageTexts) return;
+    const run = (searchRun.current += 1);
+    setSearchError(null);
+    setIndexing({ page: 0, total: pageCount });
+    try {
+      const proxy = await getDocumentProxy(bytes);
+      const collected: PageText[] = [];
+      const total = proxy.numPages;
+      for (let index = 0; index < total; index += 1) {
+        if (run !== searchRun.current) return;
+        setIndexing({ page: index + 1, total });
+        const page = await proxy.getPage(index + 1);
+        const content = await page.getTextContent();
+        const items = content.items.flatMap((item) => {
+          const candidate = item as { str?: unknown; transform?: number[]; height?: number; hasEOL?: boolean };
+          if (typeof candidate.str !== 'string') return [];
+          return [{ str: candidate.str, transform: candidate.transform, height: candidate.height, hasEOL: candidate.hasEOL }];
+        });
+        collected.push({ page: index + 1, text: layoutTextItems(items) });
+        page.cleanup();
+      }
+      if (run !== searchRun.current) return;
+      setPageTexts(collected);
+    } catch {
+      if (run === searchRun.current) setSearchError('This PDF has no readable text layer to search.');
+    } finally {
+      if (run === searchRun.current) setIndexing(null);
+    }
+  }, [bytes, pageCount, pageTexts]);
+
+  const outcome: SearchOutcome | null = useMemo(() => {
+    if (!pageTexts || searchQuery.trim().length === 0) return null;
+    return findMatches(pageTexts, searchQuery, { limit: 120, context: 46 });
+  }, [pageTexts, searchQuery]);
+
+  const jumpToMatch = (page: number) => {
+    changePage(page - 1);
+    setSearchOpen(false);
+    toast.push({ title: `Page ${page}`, message: searchQuery.trim(), tone: 'info' });
+  };
+
   return (
     <div className="flex min-h-full flex-col" data-testid="reader-screen">
       <ScreenHeader
@@ -147,6 +198,16 @@ export function ReaderScreen() {
         testId="reader-header"
         actions={
           <>
+            <IconButton
+              icon="search"
+              label="Find in document"
+              testId="reader-search"
+              disabled={!bytes}
+              onClick={() => {
+                setSearchOpen(true);
+                void ensureTextIndex();
+              }}
+            />
             <IconButton
               icon="info"
               label="Show document metadata"
@@ -282,6 +343,56 @@ export function ReaderScreen() {
         </div>
         </div>
       </div>
+
+      <Sheet open={searchOpen} onClose={() => setSearchOpen(false)} label="Find in document" testId="reader-search-sheet">
+        <div className="px-5 pt-2">
+          <p className="text-title text-ink">Find in document</p>
+          <p className="mt-0.5 text-meta text-muted">
+            {indexing ? `Reading page ${indexing.page} of ${indexing.total}…` : 'Searches the PDF’s own text layer'}
+          </p>
+          <div className="mt-3">
+            <Field
+              label="Search text"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="invoice, total, name…"
+              testId="reader-search-input"
+            />
+          </div>
+          {searchError ? (
+            <p className="mt-2 text-[11px] leading-[16px] text-warn" data-testid="reader-search-error">
+              {searchError}
+            </p>
+          ) : null}
+          {outcome ? (
+            <p className="mt-2 text-[11px] font-semibold text-muted" data-testid="reader-search-count">
+              {describeSearch(outcome)}
+              {outcome.truncated ? ' · showing the first 120' : ''}
+            </p>
+          ) : null}
+          <div className="mt-2 space-y-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+18px)]" data-testid="reader-search-results">
+            {outcome?.matches.map((match, index) => (
+              <button
+                key={`${match.page}-${match.offset}-${index}`}
+                type="button"
+                onClick={() => jumpToMatch(match.page)}
+                data-testid={`reader-search-hit-${index}`}
+                className="w-full rounded-xl border border-line bg-card px-3 py-2 text-left"
+              >
+                <span className="tnum text-[10px] font-semibold text-accentink">Page {match.page}</span>
+                <span className="mt-0.5 block text-[11.5px] leading-[16px] text-muted">
+                  {match.before}
+                  <mark className="rounded bg-accent/25 px-0.5 text-ink">{match.match}</mark>
+                  {match.after}
+                </span>
+              </button>
+            ))}
+            {outcome && outcome.total === 0 ? (
+              <p className="py-3 text-center text-[11.5px] text-muted">No matches on any page.</p>
+            ) : null}
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet open={metaOpen} onClose={() => setMetaOpen(false)} label="Document details" testId="reader-meta-sheet">
         <div className="px-5 pt-2">

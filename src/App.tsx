@@ -23,6 +23,7 @@ import { PdfToTextTool } from '@/tools/PdfToTextTool';
 import { ExtractImagesTool } from '@/tools/ExtractImagesTool';
 import { RepairTool } from '@/tools/RepairTool';
 import { MetadataTool } from '@/tools/MetadataTool';
+import { CompareTool } from '@/tools/CompareTool';
 import { toolById } from '@/tools/registry';
 import { Button } from '@/components/ui/Button';
 
@@ -68,6 +69,8 @@ function ScreenRouter() {
           return <RepairTool />;
         case 'metadata':
           return <MetadataTool />;
+        case 'compare':
+          return <CompareTool />;
         case 'reader':
           return <ReaderScreen />;
       }
