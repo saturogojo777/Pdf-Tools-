@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { overlayVariants, sheetVariants } from '@/lib/motion';
+import { registerBackInterceptor } from '@/state/backHandler';
 
 interface SheetProps {
   open: boolean;
@@ -39,9 +40,15 @@ export function Sheet({ open, onClose, label, testId, children, showHandle = tru
       if (event.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKey);
+    // Hardware back closes the sheet instead of leaving the screen behind it.
+    const releaseBack = registerBackInterceptor(() => {
+      onClose();
+      return true;
+    });
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      releaseBack();
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };

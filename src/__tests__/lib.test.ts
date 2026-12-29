@@ -5,13 +5,13 @@ import { clearDocuments, getDocumentBytes, listDocuments, saveDocument, storageU
 
 describe('format helpers', () => {
   it('formats byte sizes with tabular precision', () => {
-    expect(formatBytes(0)).toBe('0 KB');
+    expect(formatBytes(0)).toBe('0 B'); // was '0 KB' before the bug hunt
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(1024)).toBe('1.00 KB');
     expect(formatBytes(1536)).toBe('1.50 KB');
     expect(formatBytes(5 * 1024 * 1024)).toBe('5.00 MB');
     expect(formatBytes(120 * 1024 * 1024)).toBe('120 MB');
-    expect(formatBytes(Number.NaN)).toBe('0 KB');
+    expect(formatBytes(Number.NaN)).toBe('0 B'); // non-finite guard
   });
 
   it('formats percentages, plurals and relative dates', () => {

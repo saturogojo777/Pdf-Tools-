@@ -1,4 +1,7 @@
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { App } from '@capacitor/app';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { runBackInterceptors } from './backHandler';
 
 interface RouteState {
   path: string;
@@ -13,6 +16,15 @@ interface RouterContextValue extends RouteState {
 }
 
 const RouterContext = createContext<RouterContextValue | null>(null);
+
+/** What a single back press should do, given how deep the in-app stack is. */
+export type BackAction = 'history' | 'home' | 'exit';
+
+export function nextBackAction(stackDepth: number, path: string): BackAction {
+  if (stackDepth > 1) return 'history';
+  if (path !== '/') return 'home';
+  return 'exit';
+}
 
 function parseHash(raw: string): RouteState {
   const value = raw.replace(/^#/, '') || '/';
@@ -43,6 +55,10 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
+  // Kept in a ref so the native listener below is registered exactly once.
+  const pathRef = useRef(route.path);
+  pathRef.current = route.path;
+
   const navigate = useCallback((to: string, options: { replace?: boolean } = {}) => {
     const target = to.startsWith('/') ? to : `/${to}`;
     const nextHash = `#${target}`;
@@ -57,12 +73,36 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const back = useCallback(() => {
-    if (stack.current.length > 1) {
+    if (runBackInterceptors()) return;
+    const action = nextBackAction(stack.current.length, pathRef.current);
+    if (action === 'history') {
       window.history.back();
       return;
     }
-    window.location.hash = '/';
-  }, []);
+    // Replace instead of pushing: assigning location.hash here would grow the
+    // stack with '/' and make the next back press bounce straight back in.
+    navigate('/', { replace: true });
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let listener: PluginListenerHandle | undefined;
+    let cancelled = false;
+    void App.addListener('backButton', () => {
+      if (runBackInterceptors()) return;
+      const action = nextBackAction(stack.current.length, pathRef.current);
+      if (action === 'history') window.history.back();
+      else if (action === 'home') navigate('/', { replace: true });
+      else void App.exitApp();
+    }).then((handle) => {
+      if (cancelled) void handle.remove();
+      else listener = handle;
+    });
+    return () => {
+      cancelled = true;
+      void listener?.remove();
+    };
+  }, [navigate]);
 
   const value = useMemo<RouterContextValue>(
     () => ({ ...route, navigate, back, canGoBack: stack.current.length > 1 || route.path !== '/' }),

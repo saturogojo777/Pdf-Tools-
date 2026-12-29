@@ -23,6 +23,8 @@ interface SelectionOptions {
   /** Accept encrypted files without a password (needed by the Unlock tool). */
   allowEncrypted?: boolean;
   maxFiles?: number;
+  /** Keeps a phone from trying to hold hundreds of megabytes in memory. */
+  maxTotalBytes?: number;
 }
 
 let counter = 0;
@@ -33,12 +35,20 @@ const nextId = () => `pdf-${Date.now()}-${(counter += 1)}`;
  * to run, so "corrupted / encrypted / not a PDF" is caught at selection time.
  */
 export function usePdfSelection(options: SelectionOptions = {}) {
-  const { multiple = false, allowEncrypted = false, maxFiles = 40 } = options;
+  const { multiple = false, allowEncrypted = false, maxFiles = 40, maxTotalBytes = 120 * 1024 * 1024 } = options;
   const [files, setFiles] = useState<PickedPdf[]>([]);
   const [rejections, setRejections] = useState<PdfRejection[]>([]);
   const [busy, setBusy] = useState(false);
   const [sampleLoading, setSampleLoading] = useState(false);
   const alive = useRef(true);
+  const filesRef = useRef<PickedPdf[]>([]);
+
+  /** Keeps the mirror and the state in lockstep so the file cap can be reported at once. */
+  const commitFiles = useCallback((updater: (current: PickedPdf[]) => PickedPdf[]) => {
+    const next = updater(filesRef.current);
+    filesRef.current = next;
+    setFiles(next);
+  }, []);
 
   const inspectFile = useCallback(
     async (file: File): Promise<{ picked?: PickedPdf; rejection?: PdfRejection }> => {
@@ -82,14 +92,36 @@ export function usePdfSelection(options: SelectionOptions = {}) {
         if (outcome.rejection) rejected.push(outcome.rejection);
       }
       if (!alive.current) return;
-      setFiles((current) => {
-        const next = multiple ? [...current, ...accepted] : accepted.slice(0, 1);
-        return next.slice(0, maxFiles);
-      });
+      const merged = multiple ? [...filesRef.current, ...accepted] : accepted.slice(0, 1);
+      const next = merged.slice(0, maxFiles);
+      const dropped = merged.length - next.length;
+      if (dropped > 0) {
+        rejected.push({
+          name: `${dropped} file${dropped === 1 ? '' : 's'} not added`,
+          message: `Limit is ${maxFiles} file${maxFiles === 1 ? '' : 's'} per tool — the extra ones were not added.`,
+        });
+      }
+      // Memory guard: a phone cannot hold a 300 MB selection, so stop before the
+      // WebView gets killed by the OS.
+      let runningTotal = next.reduce((sum, file) => sum + file.size, 0);
+      const kept: PickedPdf[] = [];
+      for (const file of next) {
+        if (runningTotal > maxTotalBytes && kept.length > 0) {
+          runningTotal -= file.size;
+          rejected.push({
+            name: file.name,
+            message: `Skipped to stay under the ${Math.round(maxTotalBytes / (1024 * 1024))} MB on-device limit.`,
+          });
+          continue;
+        }
+        kept.push(file);
+      }
+      const nextKept = kept;
+      commitFiles(() => nextKept);
       setRejections(rejected);
       setBusy(false);
     },
-    [inspectFile, maxFiles, multiple],
+    [commitFiles, inspectFile, maxFiles, maxTotalBytes, multiple],
   );
 
   const addSample = useCallback(
@@ -106,7 +138,7 @@ export function usePdfSelection(options: SelectionOptions = {}) {
           pageCount: doc.getPageCount(),
           encrypted: false,
         };
-        setFiles((current) => (multiple ? [...current, picked] : [picked]));
+        commitFiles((current) => (multiple ? [...current, picked] : [picked]));
         setRejections([]);
       } catch (error) {
         setRejections([{ name: 'Sample', message: describeError(error).message }]);
@@ -114,7 +146,7 @@ export function usePdfSelection(options: SelectionOptions = {}) {
         setSampleLoading(false);
       }
     },
-    [multiple],
+    [commitFiles, multiple],
   );
 
   const addSamples = useCallback(async () => {
@@ -133,14 +165,14 @@ export function usePdfSelection(options: SelectionOptions = {}) {
           encrypted: false,
         });
       }
-      setFiles((current) => (multiple ? [...current, ...picked] : picked.slice(0, 1)));
+      commitFiles((current) => (multiple ? [...current, ...picked] : picked.slice(0, 1)));
       setRejections([]);
     } catch (error) {
       setRejections([{ name: 'Samples', message: describeError(error).message }]);
     } finally {
       setSampleLoading(false);
     }
-  }, [multiple]);
+  }, [commitFiles, multiple]);
 
   const addBytes = useCallback(
     async (name: string, bytes: Uint8Array) => {
@@ -154,7 +186,7 @@ export function usePdfSelection(options: SelectionOptions = {}) {
           pageCount: doc.getPageCount(),
           encrypted: false,
         };
-        setFiles((current) => (multiple ? [...current, picked] : [picked]));
+        commitFiles((current) => (multiple ? [...current, picked] : [picked]));
         setRejections([]);
         return picked;
       } catch (error) {
@@ -162,16 +194,19 @@ export function usePdfSelection(options: SelectionOptions = {}) {
         return null;
       }
     },
-    [multiple],
+    [commitFiles, multiple],
   );
 
-  const remove = useCallback((id: string) => {
-    setFiles((current) => current.filter((file) => file.id !== id));
-  }, []);
+  const remove = useCallback(
+    (id: string) => {
+      commitFiles((current) => current.filter((file) => file.id !== id));
+    },
+    [commitFiles],
+  );
 
-  const reorder = useCallback((next: PickedPdf[]) => setFiles(next), []);
+  const reorder = useCallback((next: PickedPdf[]) => commitFiles(() => next), [commitFiles]);
   const clear = useCallback(() => {
-    setFiles([]);
+    commitFiles(() => []);
     setRejections([]);
   }, []);
 

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { spring } from '@/lib/motion';
 import { Icon, type IconName } from '@/components/ui/Icon';
 
@@ -20,6 +20,29 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 const MAX_TOASTS = 3;
 
+/** Timer registry so pending auto-dismisses can be cleared deterministically. */
+export function createTimerRegistry() {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  return {
+    schedule(id: string, run: () => void, ms: number) {
+      this.cancel(id);
+      timers.set(id, setTimeout(run, ms));
+    },
+    cancel(id: string) {
+      const timer = timers.get(id);
+      if (timer) clearTimeout(timer);
+      timers.delete(id);
+    },
+    clearAll() {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    },
+    get size() {
+      return timers.size;
+    },
+  };
+}
+
 const TONE: Record<ToastTone, { icon: IconName; accent: string; text: string }> = {
   success: { icon: 'check', accent: 'bg-success', text: 'text-success' },
   error: { icon: 'warning', accent: 'bg-danger', text: 'text-danger' },
@@ -28,12 +51,17 @@ const TONE: Record<ToastTone, { icon: IconName; accent: string; text: string }> 
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const timers = useRef(createTimerRegistry());
+
+  // Timers must die with the provider, otherwise every unmount leaks a pending
+  // dismiss that later calls setState on a dead tree.
+  useEffect(() => {
+    const registry = timers.current;
+    return () => registry.clearAll();
+  }, []);
 
   const dismiss = useCallback((id: string) => {
-    const timer = timers.current.get(id);
-    if (timer) clearTimeout(timer);
-    timers.current.delete(id);
+    timers.current.cancel(id);
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
@@ -41,8 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     ({ title, message, tone = 'info' }: { title: string; message?: string; tone?: ToastTone }) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setToasts((current) => [...current.slice(-(MAX_TOASTS - 1)), { id, title, message, tone }]);
-      const timer = setTimeout(() => dismiss(id), tone === 'error' ? 6000 : 3800);
-      timers.current.set(id, timer);
+      timers.current.schedule(id, () => dismiss(id), tone === 'error' ? 6000 : 3800);
     },
     [dismiss],
   );

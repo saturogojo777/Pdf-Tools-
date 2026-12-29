@@ -2,7 +2,7 @@ const UNITS = ['B', 'KB', 'MB', 'GB'];
 
 /** 1.4 MB — always two significant decimals for byte-level honesty. */
 export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < UNITS.length - 1) {
@@ -48,6 +48,7 @@ export function greeting(date = new Date()): string {
 }
 
 export function secondsLabel(ms: number): string {
+  if (!Number.isFinite(ms)) return Number.isNaN(ms) ? 'under a second' : '0s';
   const seconds = Math.max(0, ms) / 1000;
   if (seconds < 1) return 'under a second';
   if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
@@ -59,6 +60,11 @@ export function shortName(name: string, max = 34): string {
   const dot = name.lastIndexOf('.');
   const extension = dot > 0 ? name.slice(dot) : '';
   const base = dot > 0 ? name.slice(0, dot) : name;
-  const keep = Math.max(6, max - extension.length - 1);
-  return `${base.slice(0, keep)}…${extension}`;
+  // Not enough room for a readable extension: cut the whole name instead, so the
+  // result never exceeds the requested budget.
+  if (extension.length + 2 > max) {
+    return `${name.slice(0, Math.max(1, max - 1))}…`;
+  }
+  const keep = Math.max(1, max - extension.length - 1);
+  return `${base.slice(0, Math.min(base.length, keep))}…${extension}`;
 }
