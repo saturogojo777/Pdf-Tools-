@@ -23,7 +23,8 @@ appId: com.pageforge.app
 
 # 2. Dashboard shortcut → tools catalogue. (Bottom-nav buttons expose their
 #    accessible name as a content description; the card shortcut is unambiguous.)
-- tapOn: '.*All 10.*'
+# The count follows the registry (10 → 14 after the tool round), so match any number.
+- tapOn: '.*All [0-9]+.*'
 - extendedWaitUntil:
     visible: '.*Merge PDFs.*'
     timeout: 20000

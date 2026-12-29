@@ -72,10 +72,15 @@ describe('protect / unlock', () => {
     await expect(unlockPdf(locked, { password: 'nope' })).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
   });
 
-  it('refuses to unlock a document that is not encrypted', async () => {
-    const plain = await makePdf([{}]);
-    await expect(unlockPdf(plain, { password: 'anything' })).rejects.toMatchObject({
-      code: 'ALREADY_UNENCRYPTED',
-    });
+  it('returns an already-open document untouched instead of failing', async () => {
+    // Bug: this used to throw ALREADY_UNENCRYPTED, which reads like an error for a
+    // request that is simply a no-op.
+    const plain = await makePdf([{}, {}]);
+    const result = await unlockPdf(plain, { password: '' });
+
+    expect(result.bytes).toBe(plain);
+    expect(result.pageCount).toBe(2);
+    expect(result.metrics.alreadyUnlocked).toBe(true);
+    expect(result.notes.join(' ')).toMatch(/already unlocked/i);
   });
 });

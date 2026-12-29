@@ -140,7 +140,27 @@ afternoon-sized wins that also make the tool grid feel complete (9 → 12 tools)
 Our repo is **MIT** (`LICENSE`, 21 lines). Everything above is planned as
 "idea → our own implementation", so the MIT license stays intact.
 
-## 6. What was *not* done
+## 6. Implementation status (built after this report)
+
+Everything marked as planned in section 4 was implemented in the same branch, as our own
+code (nothing copied from the AGPL/GPL sources):
+
+| # | Item | Where |
+|---|---|---|
+| 1 | Keep-text compression (photo XObject re-encode, CMYK/mask/small skipped, honest stats) | `src/engine/condense.ts`, method switch in `src/tools/CompressTool.tsx` |
+| 2 | PDF → text (page markers, word/char counts, empty-page reporting) | `src/engine/textLayout.ts`, `src/engine/textExtract.ts`, `src/tools/PdfToTextTool.tsx` |
+| 3 | Repair PDF (tolerant load + rebuild, falls back to the original bytes) | `src/engine/repair.ts`, `src/tools/RepairTool.tsx` |
+| 4 | Extract embedded images (JPEG originals copied byte-for-byte, rest reported) | `src/engine/extractImages.ts`, `src/tools/ExtractImagesTool.tsx` |
+| 5 | Metadata edit (read + write title/author/subject/keywords) | `src/engine/metadata.ts`, `src/tools/MetadataTool.tsx` |
+| 6 | Grayscale (Rec. 601 pixel pass, rasterise mode + PDF→images) | `src/engine/render.ts` (`desaturateCanvas`) |
+| 7 | Unlock fast path for already-open files (was a false error) | `src/engine/security.ts` |
+| 8 | Signature reuse (newest three, on-device, unique ids) | `src/lib/signatures.ts`, `src/tools/SignTool.tsx` |
+| 9 | Haptics on success/error (native only, never throws) | `src/lib/haptics.ts`, `src/hooks/useToolRun.ts` |
+
+Registry went from 10 to 14 tools. Regression tests: `condense.test.ts`, `new-tools.test.ts`,
+`textLayout.test.ts`, `signatures.test.ts`, updated `security.test.ts` and `app.test.tsx`.
+
+## 7. What was *not* done
 
 - No code in `src/` was modified for this report.
 - Their APKs were not decompiled and their app was not run.

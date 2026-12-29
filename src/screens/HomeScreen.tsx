@@ -107,10 +107,10 @@ export function HomeScreen() {
               type="button"
               onClick={() => navigate('/tools')}
               data-testid="home-all-tools"
-              aria-label="Browse all 10 tools"
+              aria-label={`Browse all ${TOOLS.length} tools`}
               className="flex min-h-[44px] items-center gap-1 rounded-lg px-1.5 text-meta font-semibold text-accentink"
             >
-              All 10
+              All {TOOLS.length}
               <Icon name="chevron-right" size={13} />
             </button>
           }

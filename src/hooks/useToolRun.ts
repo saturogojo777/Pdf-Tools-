@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { describeError, type PdfErrorCode } from '@/engine/errors';
+import { hapticError, hapticSuccess } from '@/lib/haptics';
 import type { ProgressReport } from '@/engine/types';
 
 export type ToolStatus = 'idle' | 'running' | 'success' | 'error';
@@ -43,11 +44,13 @@ export function useToolRun<T>() {
       setResult(output);
       setProgress(1);
       setStatus('success');
+      hapticSuccess();
       return output;
     } catch (caught) {
       const described = describeError(caught);
       setError({ code: described.code, title: described.title, message: described.message });
       setStatus('error');
+      hapticError();
       return null;
     } finally {
       running.current = false;

@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { degrees, PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
+import { degrees, PDFDict, PDFDocument, PDFName, PDFRawStream, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
 export interface FixturePage {
   width?: number;
@@ -151,4 +151,67 @@ export async function makeDensePdf(pageCount = 4, rotatedFirst = false): Promise
     if (rotatedFirst && index === 0) page.setRotation(degrees(90));
   }
   return doc.save({ useObjectStreams: true, addDefaultPage: false });
+}
+
+/**
+ * Builds a PDF containing one real low-level image XObject, so the condense and
+ * extract engines can be tested against genuine DCTDecode streams.
+ */
+export async function makeImagePdf(
+  options: {
+    filter?: 'DCTDecode' | 'FlateDecode';
+    colorSpace?: 'DeviceRGB' | 'DeviceCMYK';
+    imageMask?: boolean;
+    contents?: Uint8Array;
+    colorBytes?: number;
+    width?: number;
+    height?: number;
+    pages?: number;
+    /** Adds a second, non-JPEG image so "skipped" accounting can be asserted. */
+    alsoFlate?: boolean;
+  } = {},
+): Promise<Uint8Array> {
+  const {
+    filter = 'DCTDecode',
+    colorSpace = 'DeviceRGB',
+    imageMask = false,
+    colorBytes = 14 * 1024,
+    width = 800,
+    height = 600,
+    pages = 1,
+    alsoFlate = false,
+  } = options;
+  const doc = await PDFDocument.create();
+  const contents = options.contents ?? new Uint8Array(colorBytes).fill(0x2a);
+  const dict = doc.context.obj({
+    Type: 'XObject',
+    Subtype: 'Image',
+    Width: width,
+    Height: height,
+    ColorSpace: colorSpace,
+    BitsPerComponent: 8,
+    Filter: filter,
+  }) as PDFDict;
+  if (imageMask) dict.set(PDFName.of('ImageMask'), doc.context.obj(true));
+  const ref = doc.context.register(PDFRawStream.of(dict, contents));
+
+  if (alsoFlate) {
+    const flateDict = doc.context.obj({
+      Type: 'XObject',
+      Subtype: 'Image',
+      Width: width,
+      Height: height,
+      ColorSpace: 'DeviceRGB',
+      BitsPerComponent: 8,
+      Filter: 'FlateDecode',
+    }) as PDFDict;
+    doc.context.register(PDFRawStream.of(flateDict, new Uint8Array(4096).fill(0x11)));
+  }
+
+  // Registering is enough for the object to be serialised; painting it on a page also
+  // makes the fixture behave like a real document.
+  for (let index = 0; index < pages; index += 1) {
+    doc.addPage([width, height]).node.setXObject(PDFName.of('Im1'), ref);
+  }
+  return doc.save({ useObjectStreams: false });
 }

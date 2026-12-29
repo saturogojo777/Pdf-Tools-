@@ -1,5 +1,5 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { hasEncryptDictionary, loadPdf, requirePages, savePdf } from './pdfdoc';
+import { hasEncryptDictionary, loadPdf, requirePages, savePdf, summarisePdf } from './pdfdoc';
 import { PdfToolError } from './errors';
 import type { ByteArray, ProgressReport, ToolOutput } from './types';
 
@@ -115,6 +115,15 @@ export interface UnlockOptions {
   fileName?: string;
 }
 
+/** Page count that never throws — used by the "already unlocked" fast path. */
+async function pageCountOf(bytes: ByteArray): Promise<number> {
+  try {
+    return (await summarisePdf(bytes)).pageCount;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Removes encryption by rebuilding the document from decrypted pages. The page
  * content, sizes and rotations survive; interactive form fields do not (documented
@@ -122,7 +131,20 @@ export interface UnlockOptions {
  */
 export async function unlockPdf(bytes: ByteArray, options: UnlockOptions): Promise<ToolOutput> {
   const encrypted = await detectEncryption(bytes);
-  if (!encrypted) throw new PdfToolError('ALREADY_UNENCRYPTED');
+  if (!encrypted) {
+    // Not an error: asking to unlock an open document is a no-op, so hand back the
+    // untouched bytes and say so instead of failing the run.
+    options.onProgress?.(1, 'Already unlocked');
+    return {
+      bytes,
+      fileName: options.fileName ?? 'pageforge-unlocked.pdf',
+      mimeType: 'application/pdf',
+      size: bytes.byteLength,
+      pageCount: await pageCountOf(bytes),
+      notes: ['This PDF was already unlocked', 'Original file returned byte-identical'],
+      metrics: { alreadyUnlocked: true, encrypted: false },
+    };
+  }
 
   options.onProgress?.(0.1, 'Checking password');
   const source = await loadPdf(bytes, { password: options.password });

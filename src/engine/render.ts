@@ -93,6 +93,25 @@ export interface RenderPageOptions {
   background?: string;
   /** Multiplies the backing store for crisp rendering on high-DPI screens. */
   pixelRatio?: number;
+  grayscale?: boolean;
+}
+
+/**
+ * Luminance conversion (Rec. 601) done on the real pixels. A CSS/canvas filter is not
+ * used because pdf.js paints through its own context and can reset filter state mid-page.
+ */
+function desaturateCanvas(canvas: HTMLCanvasElement): void {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+  const pixels = frame.data;
+  for (let index = 0; index < pixels.length; index += 4) {
+    const gray = Math.round((pixels[index] ?? 0) * 0.299 + (pixels[index + 1] ?? 0) * 0.587 + (pixels[index + 2] ?? 0) * 0.114);
+    pixels[index] = gray;
+    pixels[index + 1] = gray;
+    pixels[index + 2] = gray;
+  }
+  context.putImageData(frame, 0, 0);
 }
 
 /** Renders a page onto a canvas sized to the requested scale. */
@@ -117,6 +136,7 @@ export async function renderPageToCanvas(
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   await page.render({ canvasContext: context, viewport }).promise;
+  if (options.grayscale) desaturateCanvas(canvas);
   return canvas;
 }
 
@@ -165,6 +185,7 @@ export const rasterizePage: PageRasterizer = async (
   const canvas = await renderPageToCanvas(bytes, pageIndex, {
     scale: options.scale,
     background: options.background ?? '#ffffff',
+    grayscale: options.grayscale,
   });
   return canvasToRaster(canvas, options.format, options.quality ?? 0.8);
 };

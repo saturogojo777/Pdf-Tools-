@@ -52,6 +52,8 @@ export interface CompressOptions {
   fileName?: string;
   rasterize: PageRasterizer;
   password?: string;
+  /** Renders every page in grayscale (smaller + printer friendly). */
+  grayscale?: boolean;
 }
 
 export interface CompressResult extends ToolOutput {
@@ -101,6 +103,7 @@ export async function compressPdf(
       format: 'jpeg',
       quality: preset.quality,
       background: '#ffffff',
+      grayscale: options.grayscale,
     });
 
     const image = raster.mimeType === 'image/png' ? await out.embedPng(raster.data) : await out.embedJpg(raster.data);

@@ -51,6 +51,8 @@ export interface RasterOptions {
   format: 'png' | 'jpeg';
   quality?: number;
   background?: string;
+  /** Desaturates the rendered page — handy for proofreading and cheap printers. */
+  grayscale?: boolean;
 }
 
 /**

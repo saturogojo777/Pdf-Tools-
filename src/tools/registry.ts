@@ -10,6 +10,10 @@ export type ToolId =
   | 'protect'
   | 'markup'
   | 'sign'
+  | 'pdf-to-text'
+  | 'extract-images'
+  | 'repair'
+  | 'metadata'
   | 'reader';
 
 export type ToolCategory = 'Arrange' | 'Optimize' | 'Convert' | 'Secure' | 'Review';
@@ -131,6 +135,50 @@ export const TOOLS: ToolDefinition[] = [
     gradient: 'from-[#6366F1] to-[#0EA5E9]',
     keywords: ['signature', 'sign', 'annotate', 'note', 'initial'],
     route: '/tool/sign',
+  },
+  {
+    id: 'pdf-to-text',
+    title: 'PDF to Text',
+    short: 'To Text',
+    description: 'Pull the real text out of any page',
+    icon: 'page',
+    category: 'Convert',
+    gradient: 'from-[#0EA5E9] to-[#22C55E]',
+    keywords: ['text', 'txt', 'copy', 'extract', 'searchable', 'ocr'],
+    route: '/tool/pdf-to-text',
+  },
+  {
+    id: 'extract-images',
+    title: 'Extract Images',
+    short: 'Images',
+    description: 'Originals stored inside the PDF, not renders',
+    icon: 'images',
+    category: 'Convert',
+    gradient: 'from-[#F472B6] to-[#8B5CF6]',
+    keywords: ['photos', 'embedded', 'jpeg', 'originals', 'extract'],
+    route: '/tool/extract-images',
+  },
+  {
+    id: 'repair',
+    title: 'Repair PDF',
+    short: 'Repair',
+    description: 'Rebuild broken files so they open again',
+    icon: 'shield',
+    category: 'Optimize',
+    gradient: 'from-[#10B981] to-[#059669]',
+    keywords: ['fix', 'broken', 'corrupt', 'damaged', 'rebuild', 'recover'],
+    route: '/tool/repair',
+  },
+  {
+    id: 'metadata',
+    title: 'Edit Metadata',
+    short: 'Details',
+    description: 'Title, author, subject and keywords',
+    icon: 'info',
+    category: 'Optimize',
+    gradient: 'from-[#64748B] to-[#0EA5E9]',
+    keywords: ['title', 'author', 'subject', 'keywords', 'properties', 'details'],
+    route: '/tool/metadata',
   },
   {
     id: 'reader',

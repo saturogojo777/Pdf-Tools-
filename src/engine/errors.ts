@@ -15,6 +15,8 @@ export type PdfErrorCode =
   | 'EMPTY_SELECTION'
   | 'INVALID_RANGE'
   | 'INVALID_IMAGE'
+  | 'NO_IMAGES'
+  | 'NO_TEXT'
   | 'UNSUPPORTED_IMAGE'
   | 'ALREADY_UNENCRYPTED'
   | 'NOT_ENCRYPTED'
@@ -69,6 +71,14 @@ const COPY: Record<PdfErrorCode, ErrorCopy> = {
   INVALID_IMAGE: {
     title: 'That image cannot be used',
     message: 'Pick a JPG, PNG or WebP image that opens normally in your gallery.',
+  },
+  NO_TEXT: {
+    title: 'No text layer',
+    message: 'Every page is a scanned image, so there are no words to copy. Export the pages as images and run them through an OCR app instead.',
+  },
+  NO_IMAGES: {
+    title: 'No embedded photos',
+    message: 'This PDF keeps its pages as text, vectors or non-JPEG images, so there is nothing to pull out. Export the pages as images instead.',
   },
   UNSUPPORTED_IMAGE: {
     title: 'Unsupported image format',

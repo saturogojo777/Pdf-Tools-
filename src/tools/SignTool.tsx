@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/Icon';
 import { PageThumb } from '@/components/ui/PageThumb';
 import { ResultSheet } from '@/components/ui/ResultSheet';
 import { SignaturePad, type SignatureInk } from '@/components/SignaturePad';
+import { forgetSignature, loadSignatures, saveSignature, type SavedSignature } from '@/lib/signatures';
 import { PdfPicker } from '@/components/PdfPicker';
 import { ToolScreen } from '@/components/shell/Shell';
 import { ErrorBanner, FileSummary, Rejections, RunningPanel, SampleButton, ToolFooter, useResultActions } from './shared';
@@ -31,6 +32,7 @@ export function SignTool() {
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const [ink, setInk] = useState<SignatureInk | null>(null);
+  const [saved, setSaved] = useState<SavedSignature[]>(() => loadSignatures());
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSizes, setPageSizes] = useState<{ width: number; height: number }[]>([]);
   const [placement, setPlacement] = useState<Placement>({ xPct: 0.12, yPct: 0.7, widthPct: 0.4 });
@@ -121,8 +123,24 @@ export function SignTool() {
     );
     if (output) {
       setSheetOpen(true);
+      // Keep the drawn signature for next time (on-device only, newest three).
+      setSaved(saveSignature(ink.dataUrl));
       void actions.rememberInputs([file]);
     }
+  };
+
+  /** Reuses a remembered signature: decode it back into pad-shaped ink. */
+  const useSaved = async (entry: SavedSignature) => {
+    const response = await fetch(entry.dataUrl);
+    const pngBytes = new Uint8Array(await response.arrayBuffer());
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('decode'));
+      image.src = entry.dataUrl;
+    });
+    setInk({ pngBytes, dataUrl: entry.dataUrl, width: image.width, height: image.height });
+    setPlacement({ xPct: 0.12, yPct: 0.7, widthPct: 0.4 });
   };
 
   return (
@@ -193,6 +211,35 @@ export function SignTool() {
                 if (next) setPlacement({ xPct: 0.12, yPct: 0.7, widthPct: 0.4 });
               }}
             />
+            {saved.length > 0 ? (
+              <div className="mt-2.5 border-t border-line pt-2.5" data-testid="sign-saved">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Recent signatures</p>
+                <div className="flex flex-wrap gap-2">
+                  {saved.map((entry) => (
+                    <div key={entry.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => void useSaved(entry)}
+                        data-testid={`sign-saved-${entry.id}`}
+                        aria-label="Use this saved signature"
+                        className="flex h-12 w-24 items-center justify-center rounded-lg border border-line bg-white px-1.5"
+                      >
+                        <img src={entry.dataUrl} alt="" className="max-h-10 w-full object-contain" draggable={false} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSaved(forgetSignature(entry.id))}
+                        data-testid={`sign-saved-forget-${entry.id}`}
+                        aria-label="Forget this saved signature"
+                        className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted"
+                      >
+                        <Icon name="close" size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="rounded-2xl border border-line bg-surface p-3">

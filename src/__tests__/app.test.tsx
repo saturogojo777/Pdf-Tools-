@@ -61,12 +61,13 @@ describe('shell and navigation', () => {
 });
 
 describe('tools catalogue', () => {
-  it('lists all ten tools with searchable metadata', async () => {
+  it('lists every registered tool with searchable metadata', async () => {
     await renderApp('/tools');
     for (const tool of TOOLS) {
       expect(screen.getByTestId(`tool-card-${tool.id}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('tools-count').textContent).toContain('10');
+    // Never hardcode the count: it has to follow the registry.
+    expect(screen.getByTestId('tools-count').textContent).toContain(String(TOOLS.length));
   });
 
   it('filters by search query and category, then resets', async () => {

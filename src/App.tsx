@@ -19,6 +19,10 @@ import { PdfToImagesTool } from '@/tools/PdfToImagesTool';
 import { ProtectTool } from '@/tools/ProtectTool';
 import { MarkupTool } from '@/tools/MarkupTool';
 import { SignTool } from '@/tools/SignTool';
+import { PdfToTextTool } from '@/tools/PdfToTextTool';
+import { ExtractImagesTool } from '@/tools/ExtractImagesTool';
+import { RepairTool } from '@/tools/RepairTool';
+import { MetadataTool } from '@/tools/MetadataTool';
 import { toolById } from '@/tools/registry';
 import { Button } from '@/components/ui/Button';
 
@@ -56,6 +60,14 @@ function ScreenRouter() {
           return <MarkupTool />;
         case 'sign':
           return <SignTool />;
+        case 'pdf-to-text':
+          return <PdfToTextTool />;
+        case 'extract-images':
+          return <ExtractImagesTool />;
+        case 'repair':
+          return <RepairTool />;
+        case 'metadata':
+          return <MetadataTool />;
         case 'reader':
           return <ReaderScreen />;
       }
