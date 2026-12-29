@@ -16,6 +16,7 @@ env:
 
 permissions:
   contents: write
+  statuses: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -323,6 +324,11 @@ jobs:
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then
               echo "::error::minified release build crashed on launch"
               adb logcat -d | grep -A 25 "FATAL EXCEPTION" | tail -60
+              # Logs are not downloadable in every environment; mirror the crash
+              # line into a commit status so it is always readable via the API.
+              DIAG=$(adb logcat -d | grep -A 3 "FATAL EXCEPTION" | tr '\n' ' ' | cut -c1-130)
+              gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+                -f state=failure -f context=pageforge/release-diag -f description="$DIAG" || true
               exit 1
             fi
             PID=$(adb shell pidof com.pageforge.app | tr -d '\r')
