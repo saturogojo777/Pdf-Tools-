@@ -320,41 +320,37 @@ jobs:
           script: |
             smoke() {
               set -e
-              ls -la artifacts
-              echo "--- signature"
-              apksigner verify --verbose artifacts/pageforge-release.apk | head -12
-              echo "--- install"
-              adb install -r artifacts/pageforge-release.apk
-              echo "--- launch"
-              adb logcat -c
+              echo "--- artifacts"; ls -la artifacts
+              if command -v apksigner >/dev/null 2>&1; then
+                echo "--- signature"; apksigner verify --verbose artifacts/pageforge-release.apk | head -10
+              fi
+              echo "--- install"; adb install -r artifacts/pageforge-release.apk
+              echo "--- launch"; adb logcat -c
               adb shell am start -W -n com.pageforge.app/.MainActivity
               sleep 15
               adb shell dumpsys window | grep -E "mCurrentFocus" || true
               if adb logcat -d | grep -q "FATAL EXCEPTION"; then
-                adb logcat -d | grep -A 20 "FATAL EXCEPTION" | tail -40
+                echo "=== FATAL"; adb logcat -d | grep -A 20 "FATAL EXCEPTION" | tail -40
                 return 42
               fi
               PID=$(adb shell pidof com.pageforge.app | tr -d '\r')
-              if [ -z "$PID" ]; then
-                echo "process not running"
-                return 43
-              fi
+              if [ -z "$PID" ]; then echo "process not running"; return 43; fi
               echo "release build running with pid $PID"
               adb exec-out screencap -p > release-home.png
             }
 
-            if smoke > /tmp/smoke.log 2>&1; then
-              tail -n 25 /tmp/smoke.log
-              exit 0
-            fi
-
+            smoke > /tmp/smoke.log 2>&1
             CODE=$?
-            echo "release smoke failed with exit $CODE"
-            tail -n 40 /tmp/smoke.log
-            DIAG=$(tail -n 10 /tmp/smoke.log | tr '\n' ' ' | cut -c1-130)
-            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-              -f state=failure -f context=pageforge/release-diag -f description="$DIAG" || true
-            exit 1
+            tail -n 30 /tmp/smoke.log
+            if [ "$CODE" -ne 0 ]; then
+              echo "release smoke failed with exit $CODE"
+              # Job logs are not readable in every environment, so mirror the tail
+              # into an issue body, which is always reachable through the API.
+              BODY=$(printf 'release-smoke failed (exit %s) on %s\n\n```\n%s\n```\n' \
+                "$CODE" "$GITHUB_SHA" "$(tail -n 60 /tmp/smoke.log)")
+              gh issue create --title "CI: release boot check failed (${GITHUB_SHA:0:7})" --body "$BODY" || true
+              exit 1
+            fi
 
       - name: Upload release screenshot
         if: always()
