@@ -43,6 +43,8 @@ html,
 body,
 #root {
   height: 100%;
+  /* No pull-to-refresh, no rubber-band overscroll: this runs inside the APK. */
+  overscroll-behavior: none;
 }
 
 /* ---------------------------------------------------------------

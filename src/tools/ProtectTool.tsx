@@ -212,7 +212,7 @@ export function ProtectTool() {
           ) : null}
 
           {mode === 'protect' ? (
-            <div className="space-y-3.5 rounded-2xl border border-line bg-card p-3">
+            <div className="space-y-3.5 rounded-2xl border border-line bg-surface p-3">
               <Field
                 label="Open password"
                 value={userPassword}
@@ -303,7 +303,7 @@ export function ProtectTool() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+            <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
               {file.encrypted ? (
                 <>
                   <Field

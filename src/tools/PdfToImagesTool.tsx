@@ -200,7 +200,7 @@ export function PdfToImagesTool() {
             })}
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+          <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
             <div>
               <p className="mb-1.5 text-[12px] font-medium text-ink">Format</p>
               <Segmented<ExportFormat>

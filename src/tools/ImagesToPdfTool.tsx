@@ -156,7 +156,7 @@ export function ImagesToPdfTool() {
             keyOf={(image) => image.id}
             testId="images-list"
             renderItem={(image, index, handle) => (
-              <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-2" data-testid={`images-row-${index}`}>
+              <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2" data-testid={`images-row-${index}`}>
                 {handle}
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-line bg-surface">
                   <img src={image.previewUrl} alt="" className="h-full w-full object-cover" draggable={false} />
@@ -180,7 +180,7 @@ export function ImagesToPdfTool() {
             )}
           />
 
-          <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+          <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
             <div>
               <p className="mb-1.5 text-[12px] font-medium text-ink">Page size</p>
               <Segmented<PagePreset>

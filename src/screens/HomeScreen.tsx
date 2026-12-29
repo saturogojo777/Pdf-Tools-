@@ -170,7 +170,7 @@ export function HomeScreen() {
             ))}
           </motion.div>
         ) : loading ? (
-          <div className="h-[68px] animate-pulse rounded-2xl border border-line bg-card/60" aria-hidden="true" />
+          <div className="h-[68px] animate-pulse rounded-2xl border border-line bg-surface/60" aria-hidden="true" />
         ) : (
           <EmptyState
             icon="files"

@@ -96,10 +96,33 @@ jobs:
           tail -80 ../artifacts/gradle.log
           exit "$STATUS"
 
+      - name: Assemble minified release APK
+        working-directory: android
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.daemon=false'
+        run: |
+          mkdir -p ../artifacts
+          chmod +x ./gradlew
+          set +e
+          ./gradlew assembleRelease --no-daemon --stacktrace > ../artifacts/gradle-release.log 2>&1
+          STATUS=$?
+          if [ "$STATUS" -ne 0 ]; then
+            echo "First release attempt failed ($STATUS) — retrying once"
+            ./gradlew assembleRelease --no-daemon --stacktrace >> ../artifacts/gradle-release.log 2>&1
+            STATUS=$?
+          fi
+          tail -60 ../artifacts/gradle-release.log
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::release build failed — see gradle-release.log"
+            exit "$STATUS"
+          fi
+          cp app/build/outputs/apk/release/app-release.apk ../artifacts/pageforge-release.apk
+
       - name: Collect APK + metadata
         run: |
           mkdir -p artifacts
           cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/pageforge-debug.apk
+          cp android/app/build/outputs/apk/release/app-release.apk artifacts/pageforge-release.apk
           node -e '
             const fs = require("node:fs");
             const pkg = require("./package.json");
@@ -116,6 +139,21 @@ jobs:
             }, null, 2) + "\n");
           '
           cat artifacts/metadata.json
+
+      - name: APK anatomy report
+        run: |
+          set -euo pipefail
+          : > artifacts/apk-anatomy.txt
+          for apk in artifacts/pageforge-debug.apk artifacts/pageforge-release.apk; do
+            {
+              echo "=== $(basename "$apk") · $(wc -c < "$apk") bytes"
+              python3 scripts/apk-anatomy.py "$apk" || true
+              if command -v aapt2 >/dev/null; then
+                aapt2 dump badging "$apk" | head -4 || true
+              fi
+              echo
+            } | tee -a artifacts/apk-anatomy.txt
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
@@ -134,13 +172,16 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
-          NOTES="Debug APK v${VERSION} built from ${GITHUB_SHA:0:7} by Android CI run ${GITHUB_RUN_ID}.
+          NOTES="PageForge APK v${VERSION} built from ${GITHUB_SHA:0:7} by Android CI run ${GITHUB_RUN_ID}.
 
-          Install: download pageforge-debug.apk, allow installs from this source when Android asks, then open the file.
-          Unsigned debug build for testing — not a Play Store release."
-          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "PageForge debug APK" --prerelease --notes "$NOTES"
+          pageforge-release.apk — R8-minified release build (recommended, smaller and faster).
+          pageforge-debug.apk  — debug build for troubleshooting only.
+
+          Install: download the APK, allow installs from this source when Android asks, then open the file.
+          Self-signed sideload build (debug keystore) — not a Play Store upload."
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "PageForge APK" --prerelease --notes "$NOTES"
           gh release edit apk-latest --notes "$NOTES"
-          gh release upload apk-latest artifacts/pageforge-debug.apk --clobber
+          gh release upload apk-latest artifacts/pageforge-release.apk artifacts/pageforge-debug.apk --clobber
 
   # ---------------------------------------------------------------------------
   # Pull requests / manual runs: boot an API 35 emulator, install the APK, run
@@ -229,3 +270,73 @@ jobs:
             android/app/build/outputs/apk/debug/**
           if-no-files-found: warn
           retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Manual runs only: proves the R8-minified release APK still launches. A bad
+  # ProGuard rule would crash here instead of on a user's phone.
+  # ---------------------------------------------------------------------------
+  release-smoke:
+    name: Release APK boot check
+    if: github.event_name == 'workflow_dispatch'
+    needs: web-and-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          name: pageforge-debug-apk
+          path: artifacts
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot emulator and launch the minified build
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: pageforge-release
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -e
+            adb install -r artifacts/pageforge-release.apk
+            adb shell am start -n com.pageforge.app/.MainActivity
+            sleep 15
+            adb shell dumpsys window | grep -E "mCurrentFocus" || true
+            if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+              echo "::error::minified release build crashed on launch"
+              adb logcat -d | grep -A 25 "FATAL EXCEPTION" | tail -60
+              exit 1
+            fi
+            PID=$(adb shell pidof com.pageforge.app | tr -d '\r')
+            if [ -z "$PID" ]; then
+              echo "::error::release build did not stay running"
+              exit 1
+            fi
+            echo "release build running with pid $PID"
+            adb exec-out screencap -p > release-home.png
+
+      - name: Upload release screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pageforge-release-smoke
+          path: release-home.png
+          if-no-files-found: ignore

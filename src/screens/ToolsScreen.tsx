@@ -17,7 +17,7 @@ export function ToolsScreen() {
     <div data-testid="tools-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
         <div className="flex items-baseline justify-between">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">Tools</h1>
+          <h1 className="text-[27px] font-semibold tracking-[-0.028em] text-ink">Tools</h1>
           <span className="tnum text-meta text-muted">10 offline</span>
         </div>
         <label className="mt-3 flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-accent/60">

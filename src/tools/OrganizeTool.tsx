@@ -201,7 +201,7 @@ export function OrganizeTool() {
             renderItem={(sourceIndex, position, handle) => {
               const delta = state.plan.rotations[sourceIndex] ?? 0;
               return (
-                <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-2" data-testid={`organize-page-${position + 1}`}>
+                <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2" data-testid={`organize-page-${position + 1}`}>
                   {handle}
                   <div className="w-[46px] shrink-0">
                     <PageThumb

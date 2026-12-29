@@ -181,7 +181,7 @@ export function SignTool() {
         <div className="space-y-3">
           <FileSummary file={file} testId="sign-file" />
 
-          <div className="rounded-2xl border border-line bg-card p-3">
+          <div className="rounded-2xl border border-line bg-surface p-3">
             <p className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
               <span>Signature</span>
               <span className="text-[10px] font-normal normal-case tracking-normal text-muted/80">transparent PNG</span>
@@ -195,7 +195,7 @@ export function SignTool() {
             />
           </div>
 
-          <div className="rounded-2xl border border-line bg-card p-3">
+          <div className="rounded-2xl border border-line bg-surface p-3">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Placement</p>
               <div className="flex items-center gap-1">

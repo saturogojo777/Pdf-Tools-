@@ -249,7 +249,7 @@ export function MarkupTool() {
           </div>
 
           {kind === 'watermark' ? (
-            <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+            <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
               <Field label="Watermark text" value={text} onChange={setText} placeholder="CONFIDENTIAL" testId="markup-text" autoComplete="off" />
               <Slider label="Size" value={fontSize} min={12} max={96} onChange={setFontSize} display={`${fontSize} pt`} testId="markup-size" />
               <Slider
@@ -299,7 +299,7 @@ export function MarkupTool() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+            <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
               <div>
                 <p className="mb-1.5 text-[12px] font-medium text-ink">Format</p>
                 <Segmented<PageNumberFormat>

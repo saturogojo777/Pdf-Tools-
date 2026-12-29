@@ -215,7 +215,7 @@ export function SplitTool() {
           />
 
           {mode === 'range' ? (
-            <div className="space-y-2 rounded-2xl border border-line bg-card p-3">
+            <div className="space-y-2 rounded-2xl border border-line bg-surface p-3">
               <Stepper label="From page" value={rangeStart} min={1} max={pageCount} onChange={(value) => {
                 setRangeStart(value);
                 setRangeEnd((current) => Math.max(current, value));

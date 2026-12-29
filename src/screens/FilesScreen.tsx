@@ -90,7 +90,7 @@ export function FilesScreen() {
     <div className="pb-6" data-testid="files-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
         <div className="flex items-baseline justify-between">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">Files</h1>
+          <h1 className="text-[27px] font-semibold tracking-[-0.028em] text-ink">Files</h1>
           <span className="tnum text-meta text-muted">{pluralize(documents.length, 'file')}</span>
         </div>
         <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
@@ -208,8 +208,8 @@ export function FilesScreen() {
             </motion.div>
           ) : loading ? (
             <div className="space-y-2" aria-hidden="true">
-              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-card/60" />
-              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-card/60" />
+              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-surface/60" />
+              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-surface/60" />
             </div>
           ) : (
             <EmptyState

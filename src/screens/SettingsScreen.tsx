@@ -47,7 +47,7 @@ export function SettingsScreen() {
   return (
     <div className="pb-8" data-testid="settings-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">Settings</h1>
+        <h1 className="text-[27px] font-semibold tracking-[-0.028em] text-ink">Settings</h1>
         <p className="mt-0.5 text-meta text-muted">Appearance, storage, verification</p>
       </header>
 
@@ -270,7 +270,7 @@ export function SettingsScreen() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-card p-3.5" aria-label={title}>
+    <section className="rounded-2xl border border-line bg-surface p-3.5" aria-label={title}>
       <h2 className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted">{title}</h2>
       {children}
     </section>
