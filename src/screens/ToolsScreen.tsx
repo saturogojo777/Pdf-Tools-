@@ -79,7 +79,7 @@ export function ToolsScreen() {
         {results.length > 0 ? (
           <motion.div variants={listContainer} initial="initial" animate="animate" className="grid grid-cols-2 gap-2.5">
             {results.map((tool) => (
-              <motion.div key={tool.id} variants={listItem}>
+              <motion.div key={tool.id} variants={listItem} className="min-w-0">
                 <ToolCard tool={tool} layout="grid" onPress={() => navigate(tool.route)} />
               </motion.div>
             ))}

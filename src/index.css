@@ -166,14 +166,32 @@ input[type='range']:active::-webkit-slider-thumb {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Subtle noise-free studio grid used behind the home hero. */
+/* Subtle noise-free studio grid used behind the home hero.
+   The mask must live on its own layer: masking the container also faded the
+   headline, the paragraph and the stat strip, which looked like empty space. */
 .studio-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+.studio-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     linear-gradient(to right, var(--pf-grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--pf-grid) 1px, transparent 1px);
   background-size: 22px 22px;
   mask-image: radial-gradient(120% 90% at 20% 0%, black 35%, transparent 78%);
   -webkit-mask-image: radial-gradient(120% 90% at 20% 0%, black 35%, transparent 78%);
+}
+
+/* Belt and braces against sideways panning inside the WebView. `clip` does not
+   create a scroll container, so sticky headers keep working. */
+#root {
+  overflow-x: clip;
 }
 
 .shimmer {

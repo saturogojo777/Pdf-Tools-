@@ -237,6 +237,29 @@ CSS went 4,886 B → 36,750 B; `.grid-cols-2`, `.bg-surface`, `.rounded-2xl`, `.
    four sampled utilities present, otherwise `::error::` + fail.
 3. This document, rung **L2**.
 
+### 5b. Case study — the page that panned sideways (2026-12-29)
+
+**Symptom.** After the CSS fix, colours and icons appeared but the whole UI was shifted left,
+cards were cut at the right edge, and the screen could be dragged horizontally for "free".
+The hero paragraph and the stat strip looked faded into black.
+
+**Cause A — grid blowout.** `truncate` sets `white-space: nowrap`, so the card's min-content
+width is the entire description. Grid/flex items default to `min-width: auto` (they refuse to
+shrink below content), so the card grew past its 1fr track and widened the document. Fix:
+`min-w-0` on the grid item wrapper **and** on the card + text spans. `overflow: hidden` on the
+card alone is not enough — every item between the track and the text needs `min-w-0`.
+
+**Cause B — masking the container.** `.studio-grid` had `mask-image` on the wrapper that also
+held the headline, paragraph and stat strip, so the gradient faded real content to nothing.
+Fix: move the grid + mask onto `.studio-grid::before` (`z-index: -1`, `isolation: isolate`).
+
+**Belt and braces.** `#root { overflow-x: clip }` — `clip` does not create a scroll container,
+so sticky headers keep working, unlike `overflow-x: hidden` on `html`/`body` which breaks
+`position: sticky`, introduces a second scroll axis and hides the real offender.
+
+**Guards.** `styles.test.ts` asserts the pseudo-element mask and the root clip;
+`a11y.test.tsx` asserts `min-w-0` survives on the tool card.
+
 ---
 
 ## 6. Definition of done (fix → ship loop)

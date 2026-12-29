@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, screen, waitFor } from '@testing-library/react';
 import { App } from '@/App';
 
@@ -50,6 +51,13 @@ describe('accessible names on every control', () => {
       expect(unnamed.length, `controls without an accessible name: ${report}`).toBe(0);
     });
   }
+});
+
+describe('layout guards', () => {
+  it('lets grid cards shrink so long copy cannot widen the page', () => {
+    const card = readFileSync('src/components/ui/ToolCard.tsx', 'utf8');
+    expect(card).toContain('min-w-0');
+  });
 });
 
 describe('test ids stay unique per screen', () => {

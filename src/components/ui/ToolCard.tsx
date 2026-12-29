@@ -21,7 +21,7 @@ export function ToolCard({ tool, onPress, layout = 'row' }: ToolCardProps) {
         transition={spring.press}
         data-testid={testId}
         aria-label={`Open ${tool.title}. ${tool.description}`}
-        className="group relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card"
+        className="group relative flex min-h-[112px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card"
       >
         <span
           className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white shadow-sm`}
@@ -29,8 +29,8 @@ export function ToolCard({ tool, onPress, layout = 'row' }: ToolCardProps) {
         >
           <Icon name={tool.icon} size={17} strokeWidth={2} />
         </span>
-        <span className="mt-3 block">
-          <span className="block text-[14.5px] font-semibold leading-[19px] tracking-[-0.012em] text-ink">
+        <span className="mt-3 block min-w-0">
+          <span className="block min-w-0 truncate text-[14.5px] font-semibold leading-[19px] tracking-[-0.012em] text-ink">
             {tool.short}
           </span>
           <span className="mt-1 block truncate text-[11.5px] leading-[15px] text-muted">

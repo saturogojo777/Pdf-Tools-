@@ -15,6 +15,18 @@ describe('stylesheet entry', () => {
     expect(css).toContain('@tailwind utilities;');
   });
 
+  it('paints the hero grid on its own layer so content is never masked', () => {
+    expect(css).toMatch(/\.studio-grid::before/);
+    // The old rule masked the container itself, which faded the headline,
+    // the paragraph and the stat strip into near-invisible black.
+    const studioBlocks = css.split('.studio-grid');
+    expect(studioBlocks[1] ?? '').not.toContain('mask-image');
+  });
+
+  it('clips sideways overflow on the app root', () => {
+    expect(css).toContain('overflow-x: clip');
+  });
+
   it('keeps the design tokens alongside Tailwind', () => {
     expect(css).toContain('--pf-canvas');
     expect(css).toContain('--pf-viewport');
