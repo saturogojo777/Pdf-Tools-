@@ -230,7 +230,7 @@ export function ProtectTool() {
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     data-testid="protect-password-toggle"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
                   >
                     <Icon name={showPassword ? 'eye-off' : 'eye'} size={15} />
                   </button>

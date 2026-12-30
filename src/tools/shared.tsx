@@ -31,7 +31,7 @@ export function Rejections({ items, onDismiss }: { items: { name: string; messag
             onClick={onDismiss}
             aria-label="Dismiss file error"
             data-testid="selection-error-dismiss"
-            className="flex h-11 w-11 -mr-2 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
+            className="flex h-12 w-12 -mr-2 shrink-0 items-center justify-center rounded-lg text-muted hover:text-ink"
           >
             <Icon name="close" size={13} />
           </button>
@@ -62,7 +62,7 @@ export function ErrorBanner({ error }: { error: ToolErrorState | null }) {
         aria-expanded={showDetails}
         aria-label={showDetails ? 'Hide technical details' : 'Show technical details'}
         data-testid="tool-error-details"
-        className="flex min-h-[44px] w-full items-center justify-between border-t border-danger/20 px-3 text-[11px] font-semibold text-muted transition-colors hover:text-ink"
+        className="flex min-h-[48px] w-full items-center justify-between border-t border-danger/20 px-3 text-[11px] font-semibold text-muted transition-colors hover:text-ink"
       >
         Technical details
         <Icon name="chevron-right" size={13} className={showDetails ? 'rotate-90 transition-transform' : 'transition-transform'} />

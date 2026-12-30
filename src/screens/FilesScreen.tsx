@@ -195,7 +195,7 @@ export function FilesScreen() {
                         onClick={() => setPendingDelete(doc.id)}
                         aria-label={`Delete ${doc.name}`}
                         data-testid={`file-delete-${doc.id.slice(0, 6)}`}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+                        className="flex h-12 w-12 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                       >
                         <Icon name="trash" size={16} />
                       </button>

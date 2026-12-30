@@ -252,7 +252,7 @@ export function SignTool() {
                   disabled={pageIndex === 0}
                   aria-label="Previous page"
                   data-testid="sign-prev-page"
-                  className="flex h-11 w-11 items-center justify-center rounded-lg text-muted disabled:opacity-30"
+                  className="flex h-12 w-12 items-center justify-center rounded-lg text-muted disabled:opacity-30"
                 >
                   <Icon name="chevron-left" size={16} />
                 </button>
@@ -265,7 +265,7 @@ export function SignTool() {
                   disabled={pageIndex >= file.pageCount - 1}
                   aria-label="Next page"
                   data-testid="sign-next-page"
-                  className="flex h-11 w-11 items-center justify-center rounded-lg text-muted disabled:opacity-30"
+                  className="flex h-12 w-12 items-center justify-center rounded-lg text-muted disabled:opacity-30"
                 >
                   <Icon name="chevron-right" size={16} />
                 </button>

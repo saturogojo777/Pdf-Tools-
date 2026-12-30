@@ -55,7 +55,7 @@ export function StatusStrip({ tone, title, detail, icon, action, onDismiss, test
             onClick={action.onClick}
             data-testid={action.testId}
             aria-label={action.label}
-            className={`min-h-[44px] shrink-0 self-center rounded-lg px-2 text-[11.5px] font-semibold ${config.text}`}
+            className={`min-h-[48px] shrink-0 self-center rounded-lg px-2 text-[11.5px] font-semibold ${config.text}`}
           >
             {action.label}
           </button>
@@ -66,7 +66,7 @@ export function StatusStrip({ tone, title, detail, icon, action, onDismiss, test
             onClick={onDismiss}
             aria-label="Dismiss message"
             data-testid={`${testId}-dismiss`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
           >
             <Icon name="close" size={13} />
           </button>

@@ -17,8 +17,9 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-11 px-3 text-[13px] rounded-xl gap-1.5',
-  md: 'h-11 px-4 text-[14px] rounded-xl gap-2',
+  // 48 px minimum hit area per the Android guidance; only `lg` is visibly taller.
+  sm: 'h-12 px-3 text-[13px] rounded-xl gap-1.5',
+  md: 'h-12 px-4 text-[14px] rounded-xl gap-2',
   lg: 'h-[52px] px-5 text-[15px] rounded-2xl gap-2.5',
 };
 

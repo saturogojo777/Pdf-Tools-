@@ -134,7 +134,7 @@ export function MergeTool() {
                       onClick={() => selection.remove(file.id)}
                       aria-label={`Remove ${file.name}`}
                       data-testid={`merge-remove-${index}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+                      className="flex h-12 w-12 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                     >
                       <Icon name="trash" size={15} />
                     </button>

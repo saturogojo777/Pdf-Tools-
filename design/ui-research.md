@@ -161,3 +161,88 @@ Third increment:
   `/`, `/tools`, `/settings` must not repeat a `data-testid`.
 
 Still to apply: an inline status strip on Files, and a per-screen light-theme pass.
+
+---
+
+## 2026-12-29 — mobile UI research refresh (redesign round)
+
+Re-read the current platform guidance before drawing new options. Sources:
+
+- Material 3 / M3 Expressive component + token guidance (48 dp touch targets, surface
+  container ladder instead of drop shadows, shapes: 4/8/12/16/20/28/32/48 dp, navigation
+  bar 3–5 destinations, one FAB maximum, 4 dp spacing grid, edge-to-edge insets)
+  — m3.material.io, `floow.design/blog/material-design-3-guide`,
+  `github.com/canine-labs/m3-expressive-design-md`, `saglitz.com/design/material-3`
+- Mobile UX checklists (thumb zone, 75 % of touches are thumb, hidden navigation halves
+  discoverability per NN/g, one primary action per screen, loading/empty/offline/error as
+  four distinct designs, labels beside icons, 8 dp between targets)
+  — `designstudiouiux.com`, `kwiboo.com`, `typenorm.com`, `forasoft.com`, `equinetacademy.com`
+
+### Do
+
+1. **48 × 48 dp targets on Android** (not 44). 44 is the iOS number. Visible glyph may
+   stay 20–24 dp as long as the hit area is 48.
+2. **Bottom bar with 3–5 labelled destinations** — we have 4 (Home, Tools, Files,
+   Settings). Keep it, keep labels.
+3. **Primary action in the bottom third**, full-width, ≥48 dp tall, pinned above the
+   safe-area inset. Destructive actions stay out of the resting-thumb path.
+4. **One job per screen.** Home answers "what do I do now?", not "here is everything".
+5. **Depth through tonal surfaces**, not shadows: canvas → surface → raised surface,
+   hairline borders at 1 dp. Shadows only for things that truly float (sheets, FAB).
+6. **Shape tension**: pills for actions/chips, 20–28 dp for cards and sheets, small
+   8–12 dp inside dense rows. One radius everywhere reads as a template.
+7. **Every screen needs four states**: loading (skeleton, not spinner), empty (say what
+   will appear + one action), offline/offline-adjacent (what still works), error (plain
+   language + retry + keep the user's input).
+8. **Labels under icons** — icon-only navigation forces guessing.
+9. **Type scale that signals priority**: display 28–34 / title 20–22 / body 14–15 /
+   meta 11.5–12. Tabular numerals for sizes, counts and page numbers.
+10. **Search becomes navigation once a library passes ~15 items** — we now ship 15 tools
+    and 15 is exactly where a search field earns its place.
+11. **Skeletons for library work**, real progress for engine work (we already report
+    engine-driven progress only — never fake timers).
+12. **Respect insets**: `env(safe-area-inset-*)` on every sticky bar and sheet footer.
+
+### Don't
+
+1. **No hamburger for primary navigation** — hidden navigation roughly halves
+   discoverability.
+2. **No more than 5 bottom destinations**, no unlabelled icons, no shifting positions.
+3. **No web behaviour**: hover states, text selection, long-press callouts, pull-to-
+   refresh, rubber-band scroll, tap-highlight squares, ±300 ms zoom delay.
+4. **No sub-48 dp controls**, no targets that share an edge with a neighbour without
+   8 dp of breathing room.
+5. **No colour-only status** (error = icon + words + colour), no grey-on-grey text.
+6. **No stacked elevations**, no glassmorphism, no gradient-everywhere. One accent
+   gradient maximum per screen (the brand mark).
+7. **No second primary action** competing with the screen's main CTA.
+8. **No decorative animation** that delays input; motion is 150–300 ms and respects
+   `prefers-reduced-motion`.
+9. **No fixed heights that clip enlarged system text** — check 200 % font size.
+10. **No empty screen without a way out** (import, sample file, or a first action).
+
+### Audit of the current build against those rules
+
+| Rule | Current state | Action |
+|---|---|---|
+| 48 dp Android target | 42 controls at 44 px, only 4 at 48 px | bump interactive rows to 48 px during the redesign |
+| 3–5 labelled tabs | 4 labelled tabs ✓ | keep |
+| One primary action | Home has quick tools + recent + stats + CTA sample | pick one hero action |
+| Tonal depth | mostly hairline borders ✓, but 18 files still carry `hover:` | strip hover from touch surfaces |
+| Four states per screen | tools have empty/running/error ✓, Files lacks an inline status strip | add during Files pass |
+| Search as navigation | Tools screen has search; Home does not, at 15 tools | Home gets search (option B direction) |
+| Honest copy | Home still says "Ten tools" while shipping 15 | make it count-driven |
+| Bottom-third CTA | tool footers ✓, home relies on scrolling | anchor the hero action low |
+
+### Approved screens
+
+- **Home — option C** ("search-first, thumb-first"), picked 2026-12-29 from
+  `design/redesign/home-option-c.png`. Implemented in `src/screens/HomeScreen.tsx`:
+  brand row + Offline pill + 48 px theme button, one search field over tools *and*
+  files, shortcut chips (`All 15`, Compress, Merge, Split, Organize), `Jump back in`
+  resume card driven by real reading progress, 2×2 tool grid, footer privacy line and
+  the pinned `Import a PDF` action.
+- Supporting work shipped with it: `src/lib/progress.ts` (reading position, capped,
+  corrupt-payload safe) and the reader now opens at the stored page and saves progress.
+- Global rule applied app-wide: every interactive control is now ≥48 px tall
+  (`Button` sm/md, `IconButton`, rows), matching the Android guidance instead of 44 px.

@@ -52,7 +52,7 @@ export function ToolCard({ tool, onPress, layout = 'row' }: ToolCardProps) {
       className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left shadow-card"
     >
       <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tool.gradient} text-white`}
         aria-hidden="true"
       >
         <Icon name={tool.icon} size={19} strokeWidth={2} />

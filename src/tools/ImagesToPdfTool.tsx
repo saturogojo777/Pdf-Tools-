@@ -115,7 +115,7 @@ export function ImagesToPdfTool() {
             aria-label="Choose images"
             className="flex min-h-[132px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface/70 px-5 py-6 text-center transition-colors hover:border-accent/45 disabled:opacity-60"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-accent">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-card text-accent">
               <Icon name="images" size={20} />
             </span>
             <span>
@@ -144,7 +144,7 @@ export function ImagesToPdfTool() {
               onClick={() => inputRef.current?.click()}
               data-testid="images-add"
               aria-label="Add more images"
-              className="min-h-[44px] rounded-lg px-2 text-[11.5px] font-semibold text-accentink"
+              className="min-h-[48px] rounded-lg px-2 text-[11.5px] font-semibold text-accentink"
             >
               + Add
             </button>
@@ -172,7 +172,7 @@ export function ImagesToPdfTool() {
                   onClick={() => selection.remove(image.id)}
                   aria-label={`Remove ${image.name}`}
                   data-testid={`images-remove-${index}`}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-danger/10 hover:text-danger"
+                  className="flex h-12 w-12 items-center justify-center rounded-xl text-muted hover:bg-danger/10 hover:text-danger"
                 >
                   <Icon name="trash" size={15} />
                 </button>

@@ -7,6 +7,7 @@ import { describeSearch, findMatches, type PageText, type SearchOutcome } from '
 import { layoutTextItems } from '@/engine/textLayout';
 import { enqueueRender } from '@/lib/renderQueue';
 import { clamp, formatBytes, formatDate, pluralize } from '@/lib/format';
+import { getProgress, saveProgress } from '@/lib/progress';
 import { saveFile } from '@/lib/download';
 import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
@@ -80,12 +81,21 @@ export function ReaderScreen() {
   }, [id, readBytes]);
 
   useEffect(() => {
-    setPageIndex(0);
+    // Deep link wins, then the stored reading position, then page 1.
+    const requested = Number(query.get('page') ?? '0');
+    const stored = id ? getProgress(id)?.page ?? 0 : 0;
+    const start = Number.isFinite(requested) && requested > 0 ? requested : stored;
+    setPageIndex(start > 0 ? Math.max(0, Math.round(start) - 1) : 0);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [id]);
+  }, [id, query]);
 
   const pageCount = info?.pageCount ?? doc?.pageCount ?? 0;
+
+  useEffect(() => {
+    if (!id || pageCount <= 0) return;
+    saveProgress(id, pageIndex + 1, pageCount);
+  }, [id, pageCount, pageIndex]);
   const resetZoom = useCallback(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -276,7 +286,7 @@ export function ReaderScreen() {
             disabled={pageIndex <= 0}
             aria-label="Previous page"
             data-testid="reader-prev"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
           >
             <Icon name="chevron-left" size={18} />
           </button>
@@ -304,7 +314,7 @@ export function ReaderScreen() {
             disabled={pageIndex >= pageCount - 1}
             aria-label="Next page"
             data-testid="reader-next"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
           >
             <Icon name="chevron-right" size={18} />
           </button>
@@ -336,7 +346,7 @@ export function ReaderScreen() {
             onClick={resetZoom}
             data-testid="reader-fit"
             aria-label="Fit page to screen"
-            className="min-h-[44px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
+            className="min-h-[48px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
           >
             Fit page
           </button>

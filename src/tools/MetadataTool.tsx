@@ -173,7 +173,7 @@ export function MetadataTool() {
                   type="button"
                   onClick={() => setDraft(original)}
                   data-testid="metadata-revert"
-                  className="min-h-[44px] w-full rounded-xl text-[11.5px] font-semibold text-muted"
+                  className="min-h-[48px] w-full rounded-xl text-[11.5px] font-semibold text-muted"
                 >
                   Revert {changed.length} change{changed.length === 1 ? '' : 's'}
                 </button>

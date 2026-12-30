@@ -29,7 +29,7 @@ describe('shell and navigation', () => {
   it('renders the home dashboard inside the mobile shell', async () => {
     await renderApp('/');
     expect(screen.getByTestId('home-screen')).toBeTruthy();
-    expect(screen.getByTestId('offline-badge').textContent).toContain('offline');
+    expect(screen.getByTestId('offline-badge').textContent?.toLowerCase()).toContain('offline');
     expect(screen.getByTestId('nav-home')).toBeTruthy();
     expect(screen.getByTestId('nav-tools')).toBeTruthy();
     expect(screen.getByTestId('nav-files')).toBeTruthy();

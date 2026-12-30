@@ -16,14 +16,14 @@ export function ScreenHeader({ title, subtitle, onBack, actions, testId, eyebrow
       className="sticky top-0 z-30 border-b border-line/80 bg-canvas/88 px-3 pb-2.5 pt-[max(env(safe-area-inset-top),10px)] backdrop-blur-xl"
       data-testid={testId ?? 'screen-header'}
     >
-      <div className="flex min-h-[44px] items-center gap-1.5">
+      <div className="flex min-h-[48px] items-center gap-1.5">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
             aria-label="Go back"
             data-testid="header-back"
-            className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-card"
+            className="-ml-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-card"
           >
             <Icon name="chevron-left" size={22} strokeWidth={2} />
           </button>

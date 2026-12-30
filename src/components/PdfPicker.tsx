@@ -68,7 +68,7 @@ export function PdfPicker({
       >
         <span
           className={`flex items-center justify-center rounded-xl border border-line bg-card text-accent ${
-            compact ? 'h-8 w-8' : 'h-11 w-11'
+            compact ? 'h-8 w-8' : 'h-12 w-12'
           }`}
           aria-hidden="true"
         >
