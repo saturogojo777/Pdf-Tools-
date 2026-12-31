@@ -41,6 +41,13 @@ adb logcat -c > /dev/null 2>&1 || true
 adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1 || true
 sleep 12
 
+# Probe what the WebView exposes before Maestro runs; surfaced as a CI annotation so a blank
+# screen is distinguishable from a bad selector.
+PROBE="$(node e2e/tab-check.mjs --probe 2>&1 | tr '\n' ' ' | cut -c1-900)"
+mark "probe ${PROBE}"
+echo "::notice title=Home probe::${PROBE}"
+echo "$PROBE" > artifacts/probe.log
+
 command -v maestro >> "$STEPS" 2>&1 || true
 mark "maestro: $(command -v maestro || echo missing)"
 

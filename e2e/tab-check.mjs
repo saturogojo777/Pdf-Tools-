@@ -57,6 +57,21 @@ const describeLabels = (xml, needle) =>
     .slice(0, 8)
     .join(' | ') || '(nothing similar in the hierarchy)';
 
+/**
+ * --probe prints what the WebView is actually exposing (used as a CI annotation, since this
+ * sandbox cannot open the emulator job logs or its artifacts).
+ */
+if (process.argv.includes('--probe')) {
+  const xml = dump();
+  const labels = nodes(xml)
+    .map((node) => attr(node, 'text') || attr(node, 'content-desc'))
+    .filter(Boolean);
+  const unique = [...new Set(labels)];
+  console.log(`probe labels (${unique.length}): ${unique.slice(0, 40).join(' | ').slice(0, 900)}`);
+  console.log(`probe package: ${attr(nodes(xml)[0] ?? '', 'package')}`);
+  process.exit(0);
+}
+
 const CHECKS = [
   {
     tab: /(^|\s)Files(\s|$)/i,
