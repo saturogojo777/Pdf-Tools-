@@ -260,3 +260,11 @@ Re-read the current platform guidance before drawing new options. Sources:
   their real first-page preview through `readBytes`, and a pinned `+ Import PDFs` pill in
   the thumb zone (new `PdfPicker trigger` render prop). Search misses get their own
   "Clear search" recovery state.
+- **Settings — option L** ("expressive dashboard"), picked from
+  `design/redesign/settings-option-l.png`. Implemented in `src/screens/SettingsScreen.tsx`:
+  Appearance leads with two real theme previews (selected one gets a ring + check badge)
+  over a three-way motion segment; Storage shows a 38%-style capacity meter with tinted
+  "imported" / "created here" chips and a rose clear row; Verification names its own state
+  (Ready to verify / Verifying / All checks passed / Issues found) with Merge-Protect-Render
+  tiles; Privacy is a 2×2 tinted grid; About is a single row that expands, and the version
+  stays readable while collapsed.

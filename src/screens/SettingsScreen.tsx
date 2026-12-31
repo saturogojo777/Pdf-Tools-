@@ -6,24 +6,44 @@ import { useLibrary } from '@/state/library';
 import { useTheme, type MotionMode, type ThemeMode } from '@/state/theme';
 import { useToast } from '@/state/toast';
 import { Button } from '@/components/ui/Button';
-import { Badge, Segmented } from '@/components/ui/Controls';
-import { Icon } from '@/components/ui/Icon';
+import { Segmented } from '@/components/ui/Controls';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
 const COMMIT_SHA = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'local';
+const STORAGE_CAP = 200 * 1024 * 1024;
 
+const THEME_META: Record<ThemeMode, { label: string; caption: string }> = {
+  dark: { label: 'Obsidian', caption: 'Dark, low glare' },
+  light: { label: 'Paper', caption: 'Bright, high contrast' },
+};
+
+const PRIVACY: { icon: IconName; title: string; body: string; tint: string }[] = [
+  { icon: 'cloud-off', title: 'No uploads', body: 'Everything local', tint: 'text-success' },
+  { icon: 'shield', title: 'No tracking', body: 'No analytics SDK', tint: 'text-accentink' },
+  { icon: 'lock', title: 'Private storage', body: 'App sandbox only', tint: 'text-muted' },
+  { icon: 'clock', title: 'Works offline', body: 'Airplane-mode ready', tint: 'text-warning' },
+];
+
+/**
+ * Settings — approved option L: an expressive card dashboard. Appearance leads with
+ * real theme previews, storage and verification share one visual language, privacy is a
+ * 2×2 grid, and About stays one tap away instead of an endless scroll.
+ */
 export function SettingsScreen() {
   const { theme, motion: motionMode, setTheme, setMotion, reducedMotion } = useTheme();
   const { documents, totalBytes, clear } = useLibrary();
   const inputBytes = documents.filter((doc) => doc.kind === 'input').reduce((sum, doc) => sum + doc.size, 0);
   const outputBytes = documents.filter((doc) => doc.kind === 'output').reduce((sum, doc) => sum + doc.size, 0);
-  const inputShare = totalBytes > 0 ? (inputBytes / totalBytes) * 100 : 0;
   const toast = useToast();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [test, setTest] = useState<SelfTestReport | null>(null);
   const [running, setRunning] = useState(false);
   const [liveSteps, setLiveSteps] = useState<SelfTestStep[]>([]);
+
+  const usagePercent = Math.min(100, (totalBytes / STORAGE_CAP) * 100);
 
   const startTest = async () => {
     setRunning(true);
@@ -44,28 +64,30 @@ export function SettingsScreen() {
     }
   };
 
+  const status = running
+    ? { tone: 'text-warning', title: 'Verifying…', detail: 'Running real engine jobs on this device' }
+    : test
+      ? test.failed === 0
+        ? { tone: 'text-success', title: 'All checks passed', detail: `${test.passed}/${test.steps.length} · ${test.totalMs} ms` }
+        : { tone: 'text-danger', title: 'Issues found', detail: `${test.failed} failed · ${test.totalMs} ms` }
+      : { tone: 'text-success', title: 'Ready to verify', detail: 'Last run: never' };
+
   return (
     <div className="pb-8" data-testid="settings-screen">
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
         <h1 className="text-[27px] font-semibold tracking-[-0.028em] text-ink">Settings</h1>
-        <p className="mt-0.5 text-meta text-muted">Appearance, storage, verification</p>
+        <p className="mt-0.5 text-[11.5px] text-muted">Appearance, storage, verification</p>
       </header>
 
       <div className="space-y-3 px-4 pt-3.5">
-        <Section title="Appearance">
-          <p className="mb-2 text-[12px] font-medium text-ink">Theme</p>
-          <Segmented<ThemeMode>
-            options={[
-              { value: 'dark', label: 'Obsidian', icon: 'moon' },
-              { value: 'light', label: 'Paper', icon: 'sun' },
-            ]}
-            value={theme}
-            onChange={setTheme}
-            testId="settings-theme"
-            ariaLabel="Theme"
-          />
-          <div className="mt-4">
-            <p className="mb-2 text-[12px] font-medium text-ink">Motion</p>
+        <section className="rounded-3xl border border-line bg-surface p-3.5" aria-label="Appearance">
+          <h2 className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted">Appearance</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {(Object.keys(THEME_META) as ThemeMode[]).map((mode) => (
+              <ThemeSwatch key={mode} mode={mode} selected={theme === mode} onSelect={() => setTheme(mode)} />
+            ))}
+          </div>
+          <div className="mt-3.5">
             <Segmented<MotionMode>
               options={[
                 { value: 'system', label: 'System' },
@@ -77,75 +99,90 @@ export function SettingsScreen() {
               testId="settings-motion"
               ariaLabel="Motion preference"
             />
-            <p className="mt-2 text-[11px] leading-[15px] text-muted">
-              {reducedMotion
-                ? 'Animations are minimised, including press springs and screen slides.'
-                : 'Spring press feedback, staggered lists and 260ms screen transitions.'}
+            <p className="mt-2 text-[11px] leading-[15px] text-muted" data-testid="settings-motion-note">
+              {reducedMotion ? 'Animations are minimised across the app.' : 'Spring feedback, staggered lists, 260 ms screens.'}
             </p>
           </div>
-        </Section>
+        </section>
 
-        <Section title="Storage">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="tnum text-[15px] font-semibold text-ink">{formatBytes(totalBytes)}</p>
-              <p className="text-meta text-muted">{pluralize(documents.length, 'file')} in private app storage</p>
-            </div>
-            <Badge tone={totalBytes > 0 ? 'accent' : 'neutral'} testId="settings-storage-badge">
-              {totalBytes > 0 ? 'Local only' : 'Empty'}
-            </Badge>
+        <section className="rounded-3xl border border-line bg-surface p-3.5" aria-label="Storage">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[13px] font-semibold text-ink">Storage</h2>
+            <p className="tnum text-[11px] text-muted">of {formatBytes(STORAGE_CAP)} budget</p>
           </div>
-          {totalBytes > 0 ? (
-            <>
-              <div
-                className="mt-3 flex h-2 overflow-hidden rounded-full bg-line/70"
-                role="img"
-                aria-label={`${formatBytes(inputBytes)} of imported files, ${formatBytes(outputBytes)} created here`}
-                data-testid="settings-storage-bar"
-              >
-                <span className="h-full bg-accent" style={{ width: `${inputShare}%` }} />
-                <span className="h-full bg-success" style={{ width: `${100 - inputShare}%` }} />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                  Imported {formatBytes(inputBytes)}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-                  Created here {formatBytes(outputBytes)}
-                </span>
-              </div>
-            </>
-          ) : null}
-          <div className="mt-3">
-            <Button
-              label="Clear all files"
-              icon="trash"
-              variant="danger"
-              size="md"
-              fullWidth
-              testId="settings-clear"
-              disabled={documents.length === 0}
-              onClick={() => setConfirmClear(true)}
+          <div
+            className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line/70"
+            role="img"
+            aria-label={`${Math.round(usagePercent)}% of the local storage budget used`}
+            data-testid="settings-storage-bar"
+          >
+            <fm.div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-[#818CF8]"
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.max(2, usagePercent)}%` }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
             />
           </div>
-          <p className="mt-2 text-[11px] leading-[15px] text-muted">
-            Removing files here does not touch the original PDFs you imported from other apps.
-          </p>
-        </Section>
-
-        <Section title="Verify on this device">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-ink">Offline self-test</p>
-              <p className="mt-0.5 text-[11.5px] leading-[16px] text-muted">
-                Runs merge, extract, AES-256 protect, unlock, numbering, pdf.js render and metadata reads on generated
-                files. Nothing leaves the device.
-              </p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="flex items-center gap-1.5 rounded-xl border border-accent/25 bg-accent-soft px-2.5 py-2">
+              <Icon name="page" size={13} className="shrink-0 text-accentink" />
+              <p className="tnum truncate text-[10.5px] font-semibold text-accentink">{formatBytes(inputBytes)} imported</p>
             </div>
-            <Icon name="shield" size={18} className="mt-0.5 shrink-0 text-success" />
+            <div className="flex items-center gap-1.5 rounded-xl border border-success/25 bg-success-soft px-2.5 py-2">
+              <Icon name="sparkles" size={13} className="shrink-0 text-success" />
+              <p className="tnum truncate text-[10.5px] font-semibold text-success">{formatBytes(outputBytes)} created here</p>
+            </div>
           </div>
+          <p className="mt-2 text-[10.5px] text-muted">
+            {pluralize(documents.length, 'file')} in private app storage · {formatBytes(totalBytes)}
+          </p>
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            disabled={documents.length === 0}
+            data-testid="settings-clear"
+            aria-label="Clear all files from this device"
+            className="mt-2 flex min-h-[48px] w-full items-center gap-2 border-t border-line pt-2 text-left text-[13px] font-semibold text-danger disabled:opacity-45"
+          >
+            <Icon name="trash" size={15} className="shrink-0" />
+            Clear all files
+            <Icon name="chevron-right" size={14} className="ml-auto shrink-0" />
+          </button>
+        </section>
+
+        <section className="rounded-3xl border border-line bg-surface p-3.5" aria-label="Verify on this device">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full bg-current ${status.tone} ${running ? 'animate-pulse' : ''}`}
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-ink" data-testid="settings-selftest-status">
+                {status.title}
+              </p>
+              <p className="truncate text-[11px] text-muted">{status.detail}</p>
+            </div>
+            <Icon name="shield" size={16} className={`shrink-0 ${status.tone}`} />
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[
+              { icon: 'merge', label: 'Merge' },
+              { icon: 'lock', label: 'Protect' },
+              { icon: 'image', label: 'Render' },
+            ].map((group) => (
+              <div
+                key={group.label}
+                className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-card px-2 py-2.5"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accentink" aria-hidden="true">
+                  <Icon name={group.icon as IconName} size={15} />
+                </span>
+                <span className="text-[10px] font-medium text-muted">{group.label}</span>
+              </div>
+            ))}
+          </div>
+
           <div className="mt-3">
             <Button
               label={running ? 'Running checks…' : 'Run self-test'}
@@ -158,6 +195,7 @@ export function SettingsScreen() {
               onClick={() => void startTest()}
             />
           </div>
+
           {(test ?? liveSteps.length > 0) ? (
             <div className="mt-3 space-y-1.5" data-testid="settings-self-test-results">
               {(test?.steps ?? liveSteps).map((step) => (
@@ -183,57 +221,55 @@ export function SettingsScreen() {
               ) : null}
             </div>
           ) : null}
-        </Section>
+        </section>
 
-        <Section title="Privacy">
-          <ul className="space-y-2">
-            {[
-              ['cloud-off', 'No uploads', 'Files are parsed and rewritten entirely on this device.'],
-              ['shield', 'No accounts or analytics', 'There is no login, no telemetry and no tracking SDK.'],
-              ['lock', 'Private storage', 'Imports and outputs live in the app’s private storage.'],
-              ['info', 'No network needed', 'Every tool works in airplane mode; processing needs no connection.'],
-            ].map(([icon, title, body]) => (
-              <li key={title} className="flex items-start gap-2.5">
-                <Icon name={icon as 'cloud-off'} size={14} className="mt-[2px] shrink-0 text-success" />
-                <span>
-                  <span className="block text-[12px] font-semibold text-ink">{title}</span>
-                  <span className="mt-0.5 block text-[11px] leading-[15px] text-muted">{body}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <section aria-label="Privacy" className="grid grid-cols-2 gap-3">
+          {PRIVACY.map((item) => (
+            <div key={item.title} className="rounded-2xl border border-line bg-surface p-3">
+              <Icon name={item.icon} size={16} className={item.tint} />
+              <p className="mt-2 text-[12.5px] font-semibold text-ink">{item.title}</p>
+              <p className="mt-0.5 text-[10.5px] leading-[14px] text-muted">{item.body}</p>
+            </div>
+          ))}
+        </section>
 
-        <Section title="About">
-          <div className="space-y-2 text-[11.5px] leading-[17px] text-muted">
-            <div className="flex items-center justify-between">
-              <span>PageForge</span>
-              <span className="tnum text-ink" data-testid="settings-version">
+        <section className="rounded-3xl border border-line bg-surface" aria-label="About">
+          <button
+            type="button"
+            onClick={() => setAboutOpen((open) => !open)}
+            aria-expanded={aboutOpen}
+            aria-label="About PageForge"
+            data-testid="settings-about"
+            className="flex min-h-[64px] w-full items-center gap-2.5 px-3.5 text-left"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-ink">About PageForge</p>
+              <p className="tnum truncate text-[11px] text-muted" data-testid="settings-version">
                 v{APP_VERSION} · {COMMIT_SHA}
-              </span>
+              </p>
             </div>
-            <div className="flex items-center justify-between">
-              <span>Engine</span>
-              <span className="text-ink">pdf-lib 2.11 · pdf.js 4.10</span>
+            <Icon name="chevron-right" size={15} className={`shrink-0 text-muted transition-transform ${aboutOpen ? 'rotate-90' : ''}`} />
+          </button>
+          {aboutOpen ? (
+            <div className="space-y-2 border-t border-line px-3.5 py-3 text-[11.5px] leading-[17px] text-muted" data-testid="settings-about-panel">
+              {[
+                ['Engine', 'pdf-lib 2.11 · pdf.js 4.10'],
+                ['Archive', 'JSZip 3.10'],
+                ['Shell', 'Capacitor 7 · React 19'],
+                ['Licences', 'pdf-lib MIT · pdf.js Apache-2.0 · JSZip MIT · Inter OFL-1.1'],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-3">
+                  <span className="shrink-0">{label}</span>
+                  <span className="text-right text-ink">{value}</span>
+                </div>
+              ))}
+              <p className="border-t border-line pt-2 text-[10.5px] leading-[15px]">
+                No GPL components are bundled. Android builds are produced by GitHub Actions — see the README for APK
+                downloads and the Maestro smoke test.
+              </p>
             </div>
-            <div className="flex items-center justify-between">
-              <span>Archive</span>
-              <span className="text-ink">JSZip 3.10</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Shell</span>
-              <span className="text-ink">Capacitor 7 · React 19</span>
-            </div>
-            <p className="border-t border-line pt-2 text-[10.5px] leading-[15px]">
-              Open-source licences: pdf-lib (MIT), pdf.js (Apache-2.0), JSZip (MIT, used under the MIT option),
-              Inter (OFL-1.1), Capacitor and React (MIT). No GPL components are bundled.
-            </p>
-            <p className="text-[10.5px] leading-[15px]">
-              Android builds are produced by GitHub Actions. See the README for APK downloads, wireless ADB and
-              Maestro smoke tests.
-            </p>
-          </div>
-        </Section>
+          ) : null}
+        </section>
 
         <p className="pt-1 text-center text-[10px] text-muted/70">Built for private work. Nothing to sign up for.</p>
       </div>
@@ -260,7 +296,14 @@ export function SettingsScreen() {
                 });
               }}
             />
-            <Button label="Cancel" variant="ghost" size="md" fullWidth testId="settings-clear-cancel" onClick={() => setConfirmClear(false)} />
+            <Button
+              label="Cancel"
+              variant="ghost"
+              size="md"
+              fullWidth
+              testId="settings-clear-cancel"
+              onClick={() => setConfirmClear(false)}
+            />
           </div>
         </div>
       </Sheet>
@@ -268,11 +311,52 @@ export function SettingsScreen() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A miniature of the app at 92px tall, so picking a theme is not a blind choice. */
+function ThemeSwatch({
+  mode,
+  selected,
+  onSelect,
+}: {
+  mode: ThemeMode;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const meta = THEME_META[mode];
+  const isDark = mode === 'dark';
+
   return (
-    <section className="rounded-2xl border border-line bg-surface p-3.5" aria-label={title}>
-      <h2 className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted">{title}</h2>
-      {children}
-    </section>
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      aria-label={`${meta.label} theme — ${meta.caption}`}
+      data-testid={`settings-theme-${mode}`}
+      className={`rounded-2xl border p-1.5 text-left transition-colors ${
+        selected ? 'border-accent ring-1 ring-accent' : 'border-line'
+      }`}
+    >
+      <span
+        className={`relative flex h-[92px] w-full items-end justify-center overflow-hidden rounded-xl border ${
+          isDark ? 'border-line bg-[#0B0D12]' : 'border-[#DDE1EA] bg-[#F6F7FB]'
+        }`}
+        aria-hidden="true"
+      >
+        <span className={`absolute inset-x-2 top-2 h-1.5 rounded-full ${isDark ? 'bg-white/12' : 'bg-[#C9CFDB]'}`} />
+        <span className={`mb-2 flex h-[58px] w-[42px] flex-col gap-1 rounded-[5px] p-1.5 ${isDark ? 'bg-white' : 'bg-white shadow-sm'}`}>
+          <span className="h-1 w-4/5 rounded-full bg-[#B9C0CC]" />
+          <span className="h-1 w-full rounded-full bg-[#DDE2EA]" />
+          <span className="h-1 w-3/4 rounded-full bg-[#DDE2EA]" />
+          <span className={`mt-auto h-2 w-full rounded-[2px] ${isDark ? 'bg-accent/70' : 'bg-accent/40'}`} />
+        </span>
+        {selected ? (
+          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+            <Icon name="check" size={12} strokeWidth={2.6} />
+          </span>
+        ) : null}
+      </span>
+      <span className="mt-1.5 flex items-baseline justify-between gap-1 px-0.5">
+        <span className={`truncate text-[11px] font-semibold ${selected ? 'text-ink' : 'text-muted'}`}>{meta.label}</span>
+      </span>
+    </button>
   );
 }
