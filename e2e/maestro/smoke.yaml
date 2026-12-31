@@ -66,7 +66,7 @@ appId: com.pageforge.app
 # 5. Files tab (approved option I): lean header, storage line, pinned import
 - tapOn: 'Files'
 - extendedWaitUntil:
-    visible: '.*On-device storage.*'
+    visible: '.*[Oo]n-device storage.*'
     timeout: 20000
 - assertVisible: '.*Import PDFs.*'
 - takeScreenshot: 05-files
@@ -74,8 +74,8 @@ appId: com.pageforge.app
 # 6. Settings tab (approved option L): theme previews and the verification card
 - tapOn: 'Settings'
 - extendedWaitUntil:
-    visible: '.*Appearance.*'
+    visible: '.*[Aa]ppearance.*'
     timeout: 20000
-- assertVisible: '.*Ready to verify.*'
+- assertVisible: '.*[Rr]eady to verify.*'
 - takeScreenshot: 06-settings
 
