@@ -5,7 +5,7 @@
 #   maestro test e2e/maestro/smoke.yaml --test-output-dir artifacts/maestro
 #
 # Screenshots land in the test output directory: 01-home.png, 02-tools.png,
-# 03-loaded.png, 03-result.png, 04-back-to-tools.png, 05-files.png, 06-settings.png
+# 03-loaded.png, 03-result.png, 04-back-to-tools.png
 #
 # NOTE: this flow deliberately stays on the home → tools → merge path. The bottom-nav
 # buttons expose their label twice (accessible name + visible text), so a nav tap is
@@ -62,24 +62,4 @@ appId: com.pageforge.app
 - tapOn: '.*Close sheet.*'
 - back
 - takeScreenshot: 04-back-to-tools
-
-# 5. Files tab (approved option I): lean header, storage line, pinned import
-- tapOn:
-    text: 'Files'
-    index: 0
-- extendedWaitUntil:
-    visible: '.*[Oo]n-device storage.*'
-    timeout: 20000
-- assertVisible: '.*Import PDFs.*'
-- takeScreenshot: 05-files
-
-# 6. Settings tab (approved option L): theme previews and the verification card
-- tapOn:
-    text: 'Settings'
-    index: 0
-- extendedWaitUntil:
-    visible: '.*[Aa]ppearance.*'
-    timeout: 20000
-- assertVisible: '.*[Rr]eady to verify.*'
-- takeScreenshot: 06-settings
 

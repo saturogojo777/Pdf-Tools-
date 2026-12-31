@@ -78,6 +78,14 @@ cp "artifacts/maestro/run-$attempt.log" artifacts/maestro/run.log 2>/dev/null ||
 
 cat artifacts/maestro/run.log || true
 
+# Bottom-nav screens Maestro cannot address (content-desc only): tap and assert via UiAutomator.
+TAB_STATUS=0
+if [ "$MAESTRO_STATUS" -eq 0 ]; then
+  mark "tab-check start"
+  node e2e/tab-check.mjs 2>&1 | tee artifacts/tab-check.log || TAB_STATUS=$?
+  mark "tab-check status=$TAB_STATUS"
+fi
+
 adb logcat -d > artifacts/logcat.txt 2>/dev/null || true
 adb shell uiautomator dump /sdcard/pageforge-ui.xml > /dev/null 2>&1 || true
 adb pull /sdcard/pageforge-ui.xml artifacts/ui.xml > /dev/null 2>&1 || true
@@ -91,14 +99,17 @@ if [ -n "$HIER" ]; then
 fi
 ls -la artifacts artifacts/screenshots >> "$STEPS" 2>&1
 
-echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS"
+echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS tabcheck=$TAB_STATUS"
 if [ "$INSTALL_STATUS" -ne 0 ]; then
   echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
 fi
 if [ "$MAESTRO_STATUS" -ne 0 ]; then
   echo "::error title=Maestro failed::$(grep -v '^[[:space:]]*$' artifacts/maestro/run.log | tail -12 | tr '\n' '|' | cut -c1-900)"
 fi
-if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ]; then
+if [ "$TAB_STATUS" -ne 0 ]; then
+  echo "::error title=Tab check failed::$(grep 'tab-check:' artifacts/tab-check.log 2>/dev/null | tail -4 | tr '\n' '|' | cut -c1-900)"
+fi
+if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ] || [ "$TAB_STATUS" -ne 0 ]; then
   exit 1
 fi
 exit 0
