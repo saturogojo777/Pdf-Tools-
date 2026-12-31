@@ -268,3 +268,12 @@ Re-read the current platform guidance before drawing new options. Sources:
   (Ready to verify / Verifying / All checks passed / Issues found) with Merge-Protect-Render
   tiles; Privacy is a 2×2 tinted grid; About is a single row that expands, and the version
   stays readable while collapsed.
+- **Reader — option N** ("document-first + page rail"), picked from
+  `design/redesign/reader-option-n.png`. Implemented in `src/screens/ReaderScreen.tsx`:
+  the header answers "what is this file" (`N pages · size · local`) while the current
+  position lives on the canvas badge, the page rail and the scrubber; the toolbar is two
+  rows (scrubber + prev/next, then zoom −/+, Fit, Pages); Pages opens a 3-column grid
+  sheet; a rail window (7 pages, all pages under 40) keeps renders bounded; and a one-time
+  "Opened at the last page you read" note explains why the file did not start at page 1.
+- The whole-app redesign is therefore complete: Home C · Tools G · Files I · Settings L ·
+  Reader N, all on the same 48px / tonal-surface / four-state rules.

@@ -17,6 +17,7 @@ import { EmptyState, Field, Skeleton } from '@/components/ui/Controls';
 import { FileRow } from '@/components/ui/FileRow';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
+import { PageThumb } from '@/components/ui/PageThumb';
 import { Sheet } from '@/components/ui/Sheet';
 import { PdfPicker } from '@/components/PdfPicker';
 import { ScreenHeader } from '@/components/shell/Shell';
@@ -37,6 +38,8 @@ export function ReaderScreen() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [metaOpen, setMetaOpen] = useState(false);
+  const [pagesOpen, setPagesOpen] = useState(false);
+  const [resumed, setResumed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [pageTexts, setPageTexts] = useState<PageText[] | null>(null);
@@ -84,8 +87,10 @@ export function ReaderScreen() {
     // Deep link wins, then the stored reading position, then page 1.
     const requested = Number(query.get('page') ?? '0');
     const stored = id ? getProgress(id)?.page ?? 0 : 0;
-    const start = Number.isFinite(requested) && requested > 0 ? requested : stored;
+    const explicit = Number.isFinite(requested) && requested > 0;
+    const start = explicit ? requested : stored;
     setPageIndex(start > 0 ? Math.max(0, Math.round(start) - 1) : 0);
+    setResumed(!explicit && stored > 1);
     setZoom(1);
     setPan({ x: 0, y: 0 });
   }, [id, query]);
@@ -104,6 +109,7 @@ export function ReaderScreen() {
   const changePage = (next: number) => {
     setPageIndex(clamp(next, 0, Math.max(0, pageCount - 1)));
     resetZoom();
+    setResumed(false);
   };
 
   const addFiles = async (files: File[]) => {
@@ -203,7 +209,11 @@ export function ReaderScreen() {
     <div className="flex min-h-full flex-col" data-testid="reader-screen">
       <ScreenHeader
         title={doc?.name ?? 'Reader'}
-        subtitle={pageCount > 0 ? `Page ${pageIndex + 1} of ${pageCount}` : 'Reading locally'}
+        subtitle={
+          pageCount > 0
+            ? `${pluralize(pageCount, 'page')} · ${formatBytes(info?.fileSize ?? doc?.size ?? 0)} · local`
+            : 'Reading locally'
+        }
         onBack={back}
         testId="reader-header"
         actions={
@@ -217,13 +227,6 @@ export function ReaderScreen() {
                 setSearchOpen(true);
                 void ensureTextIndex();
               }}
-            />
-            <IconButton
-              icon="info"
-              label="Show document metadata"
-              testId="reader-info"
-              disabled={!info}
-              onClick={() => setMetaOpen(true)}
             />
             <IconButton
               icon="download"
@@ -241,118 +244,201 @@ export function ReaderScreen() {
                 });
               }}
             />
+            <IconButton
+              icon="info"
+              label="Show document metadata"
+              testId="reader-info"
+              disabled={!info}
+              onClick={() => setMetaOpen(true)}
+            />
           </>
         }
       />
 
-      <div className="relative flex-1 overflow-hidden bg-viewport px-3 py-3">
-        <div className="mx-auto h-full max-w-[430px]">
-          {error ? (
-            <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3 text-[12px] text-muted" data-testid="reader-error">
-              {error}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-viewport px-3 pt-3">
+          <div className="relative mx-auto h-full max-w-[430px]">
+            {info?.encrypted ? (
+              <div
+                className="mb-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-2.5 py-1.5"
+                data-testid="reader-encrypted"
+              >
+                <Icon name="lock" size={12} className="text-warn" />
+                <p className="text-[10.5px] text-muted">Encrypted PDF · unlock it in Protect / Unlock to edit</p>
+              </div>
+            ) : null}
+            {error ? (
+              <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3 text-[12px] text-muted" data-testid="reader-error">
+                {error}
+              </div>
+            ) : loadingDoc && !bytes ? (
+              <Skeleton className="h-full min-h-[320px] rounded-2xl" testId="reader-loading" />
+            ) : bytes ? (
+              <ReaderPageArea
+                bytes={bytes}
+                pageIndex={pageIndex}
+                zoom={zoom}
+                pan={pan}
+                onZoom={(next, nextPan) => {
+                  setZoom(next);
+                  if (nextPan) setPan(nextPan);
+                }}
+                onResetZoom={resetZoom}
+              />
+            ) : (
+              <Skeleton className="h-full min-h-[320px] rounded-2xl" />
+            )}
+
+            {pageCount > 0 ? (
+              <span
+                className="pointer-events-none absolute right-3 top-3 rounded-full bg-ink/80 px-2 py-1 text-[10.5px] font-semibold tabular-nums text-canvas"
+                data-testid="reader-page-badge"
+              >
+                {pageIndex + 1} / {pageCount}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {bytes && pageCount > 1 ? (
+          <PageRail bytes={bytes} pageCount={pageCount} pageIndex={pageIndex} onSelect={changePage} />
+        ) : null}
+
+        <div className="sticky bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
+          {resumed ? (
+            <div className="mb-1.5 flex justify-start">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success-soft px-2.5 py-1 text-[10.5px] font-medium text-success"
+                data-testid="reader-resumed"
+              >
+                <Icon name="clock" size={11} />
+                Opened at the last page you read
+              </span>
             </div>
-          ) : loadingDoc && !bytes ? (
-            <Skeleton className="h-full min-h-[320px] rounded-2xl" testId="reader-loading" />
-          ) : bytes ? (
-            <ReaderPageArea
-              bytes={bytes}
-              pageIndex={pageIndex}
-              zoom={zoom}
-              pan={pan}
-              onZoom={(next, nextPan) => {
-                setZoom(next);
-                if (nextPan) setPan(nextPan);
-              }}
-              onResetZoom={resetZoom}
-            />
-          ) : (
-            <Skeleton className="h-full min-h-[320px] rounded-2xl" />
-          )}
+          ) : null}
+          <div className="rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lift backdrop-blur-xl">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => changePage(pageIndex - 1)}
+                disabled={pageIndex <= 0}
+                aria-label="Previous page"
+                data-testid="reader-prev"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
+              >
+                <Icon name="chevron-left" size={18} />
+              </button>
+              <div className="min-w-0 flex-1">
+                <input
+                  type="range"
+                  min={1}
+                  max={Math.max(1, pageCount)}
+                  value={pageIndex + 1}
+                  aria-label="Page scrubber"
+                  data-testid="reader-scrubber"
+                  onChange={(event) => changePage(Number(event.target.value) - 1)}
+                  className="h-6 w-full"
+                />
+                <div className="flex items-center justify-between">
+                  <span className="tnum text-[10.5px] text-muted" data-testid="reader-page-indicator">
+                    {pageIndex + 1} / {Math.max(1, pageCount)}
+                  </span>
+                  <span className="tnum text-[10.5px] text-muted">{info ? formatBytes(info.fileSize) : ''}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => changePage(pageIndex + 1)}
+                disabled={pageIndex >= pageCount - 1}
+                aria-label="Next page"
+                data-testid="reader-next"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
+              >
+                <Icon name="chevron-right" size={18} />
+              </button>
+            </div>
+
+            <div className="mt-1.5 grid grid-cols-4 gap-1 border-t border-line pt-1.5">
+              <button
+                type="button"
+                onClick={() => setZoom((value) => clamp(value - 0.5, MIN_ZOOM, MAX_ZOOM))}
+                disabled={zoom <= MIN_ZOOM}
+                aria-label="Zoom out"
+                data-testid="reader-zoom-out"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink disabled:opacity-30"
+              >
+                <Icon name="zoom" size={17} />
+                <span className="tnum text-[10px] font-semibold text-muted" data-testid="reader-zoom-level">
+                  {Math.round(zoom * 100)}%
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom((value) => clamp(value + 0.5, MIN_ZOOM, MAX_ZOOM))}
+                disabled={zoom >= MAX_ZOOM}
+                aria-label="Zoom in"
+                data-testid="reader-zoom-in"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink disabled:opacity-30"
+              >
+                <Icon name="plus" size={17} />
+                <span className="text-[10px] font-semibold text-muted">Zoom</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                aria-label="Fit page to screen"
+                data-testid="reader-fit"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink"
+              >
+                <Icon name="organize" size={17} />
+                <span className="text-[10px] font-semibold text-muted">Fit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPagesOpen(true)}
+                disabled={!bytes || pageCount === 0}
+                aria-label="Jump to a page"
+                data-testid="reader-pages"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink disabled:opacity-30"
+              >
+                <Icon name="files" size={17} />
+                <span className="text-[10px] font-semibold text-muted">Pages</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
-        <div className="rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lift backdrop-blur-xl">
-        {info?.encrypted ? (
-          <div className="mb-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-2.5 py-1.5" data-testid="reader-encrypted">
-            <Icon name="lock" size={12} className="text-warn" />
-            <p className="text-[10.5px] text-muted">Encrypted PDF · unlock it in Protect / Unlock to edit</p>
+      <Sheet open={pagesOpen} onClose={() => setPagesOpen(false)} label="Jump to a page" testId="reader-pages-sheet">
+        <div className="px-4 pt-2">
+          <p className="text-title text-ink">Jump to a page</p>
+          <p className="mt-0.5 text-meta text-muted">
+            {pageCount} pages · tap a thumbnail to open it
+          </p>
+          <div className="mt-3 grid max-h-[52vh] grid-cols-3 gap-2.5 overflow-y-auto pb-3" data-testid="reader-pages-grid">
+            {Array.from({ length: pageCount }, (_, index) => (
+              <PageThumb
+                key={index}
+                bytes={bytes}
+                pageIndex={index}
+                targetWidth={96}
+                selected={index === pageIndex}
+                onPress={() => {
+                  changePage(index);
+                  setPagesOpen(false);
+                }}
+                testId={`reader-page-thumb-${index}`}
+                label={`Open page ${index + 1}`}
+                badge={
+                  <span className="rounded-full bg-ink/75 px-1.5 py-[1px] text-[9px] font-semibold tabular-nums text-canvas">
+                    {index + 1}
+                  </span>
+                }
+              />
+            ))}
           </div>
-        ) : null}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => changePage(pageIndex - 1)}
-            disabled={pageIndex <= 0}
-            aria-label="Previous page"
-            data-testid="reader-prev"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
-          >
-            <Icon name="chevron-left" size={18} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <input
-              type="range"
-              min={1}
-              max={Math.max(1, pageCount)}
-              value={pageIndex + 1}
-              aria-label="Page scrubber"
-              data-testid="reader-scrubber"
-              onChange={(event) => changePage(Number(event.target.value) - 1)}
-              className="h-6 w-full"
-            />
-            <div className="flex items-center justify-between">
-              <span className="tnum text-[10.5px] text-muted" data-testid="reader-page-indicator">
-                {pageIndex + 1} / {Math.max(1, pageCount)}
-              </span>
-              <span className="tnum text-[10.5px] text-muted">{info ? formatBytes(info.fileSize) : ''}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => changePage(pageIndex + 1)}
-            disabled={pageIndex >= pageCount - 1}
-            aria-label="Next page"
-            data-testid="reader-next"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink disabled:opacity-30"
-          >
-            <Icon name="chevron-right" size={18} />
-          </button>
         </div>
-        <div className="mt-1.5 flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            <IconButton
-              icon="zoom"
-              label="Zoom out"
-              testId="reader-zoom-out"
-              size="sm"
-              disabled={zoom <= MIN_ZOOM}
-              onClick={() => setZoom((value) => clamp(value - 0.5, MIN_ZOOM, MAX_ZOOM))}
-            />
-            <span className="tnum min-w-[42px] text-center text-[11px] font-semibold text-muted" data-testid="reader-zoom-level">
-              {Math.round(zoom * 100)}%
-            </span>
-            <IconButton
-              icon="plus"
-              label="Zoom in"
-              testId="reader-zoom-in"
-              size="sm"
-              disabled={zoom >= MAX_ZOOM}
-              onClick={() => setZoom((value) => clamp(value + 0.5, MIN_ZOOM, MAX_ZOOM))}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={resetZoom}
-            data-testid="reader-fit"
-            aria-label="Fit page to screen"
-            className="min-h-[48px] rounded-lg px-2 text-[11px] font-semibold text-accentink"
-          >
-            Fit page
-          </button>
-        </div>
-        </div>
-      </div>
+      </Sheet>
 
       <Sheet open={searchOpen} onClose={() => setSearchOpen(false)} label="Find in document" testId="reader-search-sheet">
         <div className="px-5 pt-2">
@@ -567,6 +653,79 @@ function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: Re
       <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/45 px-2.5 py-1 text-[9.5px] font-medium text-white/80 backdrop-blur">
         Pinch or double-tap to zoom
       </span>
+    </div>
+  );
+}
+
+/**
+ * Horizontal page rail — approved Reader design (option N). Only a window around the
+ * current page is rendered, so a 300-page document never queues 300 pdf.js renders.
+ */
+function PageRail({
+  bytes,
+  pageCount,
+  pageIndex,
+  onSelect,
+}: {
+  bytes: Uint8Array;
+  pageCount: number;
+  pageIndex: number;
+  onSelect: (index: number) => void;
+}) {
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const windowSize = 7;
+  const first = pageCount <= 40 ? 0 : Math.max(0, Math.min(pageIndex - 3, pageCount - windowSize));
+  const last = pageCount <= 40 ? pageCount - 1 : Math.min(pageCount - 1, first + windowSize - 1);
+  const pages = Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+
+  useEffect(() => {
+    const node = stripRef.current?.querySelector<HTMLElement>(`[data-page-index="${pageIndex}"]`);
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }, [pageIndex]);
+
+  return (
+    <div className="border-t border-line/60 bg-canvas px-3 py-2" data-testid="reader-thumbs">
+      <div
+        ref={stripRef}
+        className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+        aria-label="Page thumbnails"
+      >
+        {pages.map((index) => (
+          <button
+            key={index}
+            type="button"
+            role="tab"
+            aria-selected={index === pageIndex}
+            aria-label={`Go to page ${index + 1}`}
+            data-page-index={index}
+            data-testid={`reader-thumb-${index}`}
+            onClick={() => onSelect(index)}
+            className="flex shrink-0 flex-col items-center gap-1"
+          >
+            <span className={`block w-10 ${index === pageIndex ? 'rounded-lg ring-2 ring-accent' : ''}`}>
+              <PageThumb
+                bytes={bytes}
+                pageIndex={index}
+                targetWidth={40}
+                selected={index === pageIndex}
+                testId={`reader-thumb-${index}-page`}
+                label={`Page ${index + 1}`}
+                rounded="rounded-md"
+              />
+            </span>
+            <span
+              className={`tnum text-[9.5px] font-semibold ${
+                index === pageIndex ? 'text-accentink' : 'text-muted'
+              }`}
+            >
+              {index + 1}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
