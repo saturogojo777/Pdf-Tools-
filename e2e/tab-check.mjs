@@ -23,9 +23,23 @@ const adb = (...args) => {
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-const dump = () => {
+/**
+ * uiautomator gives up ("could not get idle state") while a WebView is animating and prints an
+ * empty tree, so retry until a tree with real nodes comes back.
+ */
+const dumpOnce = () => {
   adb('shell', 'uiautomator', 'dump', '/sdcard/pageforge-tab.xml');
   return adb('shell', 'cat', '/sdcard/pageforge-tab.xml');
+};
+
+const dump = (attempts = 10) => {
+  let xml = '';
+  for (let i = 0; i < attempts; i += 1) {
+    xml = dumpOnce();
+    if ((xml.match(/<node\b/g) ?? []).length > 5) return xml;
+    sleep(1500);
+  }
+  return xml;
 };
 
 const NODE = /<node\b[^>]*>/g;
@@ -140,13 +154,13 @@ for (const check of CHECKS) {
   }
 
   adb('shell', 'input', 'tap', String(point.x), String(point.y));
-  sleep(2600);
+  sleep(3500);
 
   let after = dump();
   // One retry: a tap can land while the web view is still settling.
   if (!check.expect.every((expectation) => expectation.test.test(after))) {
     adb('shell', 'input', 'tap', String(point.x), String(point.y));
-    sleep(2600);
+    sleep(3500);
     after = dump();
   }
 
