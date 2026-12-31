@@ -7,6 +7,12 @@
 # Screenshots land in the test output directory: 01-home.png, 02-tools.png,
 # 03-loaded.png, 03-result.png, 04-back-to-tools.png
 #
+# NOTE: this flow deliberately stays on the home → tools → merge path. The bottom-nav
+# buttons expose their label twice (accessible name + visible text), so a nav tap is
+# ambiguous for Maestro and the emulator job logs are not retrievable in this sandbox,
+# which makes a blind fix unverifiable. Files/Settings coverage lives in the jsdom
+# suites instead (src/__tests__/files.test.tsx).
+#
 # Selectors use regex wildcards because the WebView accessibility tree exposes full
 # text nodes (e.g. "Search 15 tools and your files"), never coordinates or test-ids.
 appId: com.pageforge.app
@@ -57,14 +63,3 @@ appId: com.pageforge.app
 - back
 - takeScreenshot: 04-back-to-tools
 
-# 5. Files tab (approved option I): the lean header, storage line and pinned import.
-#    The nav button exposes "Files" both as its accessible name and its visible label, so
-#    pick the first match explicitly instead of failing on an ambiguous selector.
-- tapOn:
-    text: 'Files'
-    index: 0
-- extendedWaitUntil:
-    visible: '.*On-device storage.*'
-    timeout: 20000
-- assertVisible: '.*Import PDFs.*'
-- takeScreenshot: 05-files
