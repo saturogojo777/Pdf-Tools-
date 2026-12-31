@@ -126,6 +126,7 @@ cat artifacts/maestro/run.log || true
 # Bottom-nav screens Maestro cannot address (content-desc only): tap and assert via UiAutomator.
 TAB_STATUS=0
 if [ "$MAESTRO_STATUS" -eq 0 ]; then
+  # tab-check relaunches the app itself, so the flow's last screen does not matter.
   mark "tab-check start"
   node e2e/tab-check.mjs 2>&1 | tee artifacts/tab-check.log || TAB_STATUS=$?
   mark "tab-check status=$TAB_STATUS"

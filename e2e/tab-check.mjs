@@ -91,7 +91,20 @@ const CHECKS = [
   },
 ];
 
+/** Start from the shell (Home) so the bottom nav is guaranteed to be on screen. */
+const relaunch = () => {
+  adb('shell', 'am', 'force-stop', 'com.pageforge.app');
+  adb('shell', 'am', 'start', '-n', 'com.pageforge.app/.MainActivity');
+  sleep(9000);
+};
+
 const failures = [];
+relaunch();
+
+const home = dump();
+if (!/PageForge/.test(home) || !/Primary navigation/.test(home)) {
+  failures.push(`shell never rendered — labels: ${describeLabels(home, 'page')}`);
+}
 
 for (const check of CHECKS) {
   const before = dump();
