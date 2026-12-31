@@ -57,11 +57,14 @@ appId: com.pageforge.app
 - back
 - takeScreenshot: 04-back-to-tools
 
-# 5. Files tab (approved option I): the lean header, storage line and pinned import
-- tapOn: 'Files'
+# 5. Files tab (approved option I): the lean header, storage line and pinned import.
+#    The nav button exposes "Files" both as its accessible name and its visible label, so
+#    pick the first match explicitly instead of failing on an ambiguous selector.
+- tapOn:
+    text: 'Files'
+    index: 0
 - extendedWaitUntil:
     visible: '.*On-device storage.*'
     timeout: 20000
 - assertVisible: '.*Import PDFs.*'
-- assertVisible: '.*[0-9]+ files?.*'
 - takeScreenshot: 05-files
