@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createSamplePdf } from '@/engine/sample';
 import { detectEncryption } from '@/engine/security';
 import { loadPdf } from '@/engine/pdfdoc';
@@ -10,28 +10,62 @@ import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
 import { useToast } from '@/state/toast';
 import { Button } from '@/components/ui/Button';
-import { EmptyState, Segmented } from '@/components/ui/Controls';
+import { EmptyState } from '@/components/ui/Controls';
 import { FileRow } from '@/components/ui/FileRow';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { StatusStrip } from '@/components/ui/StatusStrip';
 import { PdfPicker } from '@/components/PdfPicker';
+import type { StoredDocumentMeta } from '@/lib/fileStore';
 
 const STORAGE_CAP = 200 * 1024 * 1024;
 
+type Sort = 'newest' | 'name' | 'size';
+
+const SORT_LABEL: Record<Sort, string> = {
+  newest: 'Newest',
+  name: 'Name',
+  size: 'Size',
+};
+
+const NEXT_SORT: Record<Sort, Sort> = {
+  newest: 'name',
+  name: 'size',
+  size: 'newest',
+};
+
+/**
+ * Files — approved option I: a lean stacked header (search + one slim storage line),
+ * filter chips with a sort toggle, then day-grouped rows with real first-page previews
+ * and a pinned import action in the thumb zone.
+ */
 export function FilesScreen() {
-  const { documents, totalBytes, add, remove, loading } = useLibrary();
+  const { documents, totalBytes, add, remove, loading, readBytes } = useLibrary();
   const { navigate } = useRouter();
   const toast = useToast();
   const [filter, setFilter] = useState<'all' | 'outputs'>('all');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('newest');
   const [adding, setAdding] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
   const [importStatus, setImportStatus] = useState<{ count: number; name: string } | null>(null);
   const [warningDismissed, setWarningDismissed] = useState(false);
 
-  const visible = filter === 'all' ? documents : documents.filter((doc) => doc.kind === 'output');
   const pendingDoc = documents.find((doc) => doc.id === pendingDelete) ?? null;
+  const trimmed = query.trim();
+  const outputCount = documents.filter((doc) => doc.kind === 'output').length;
+
+  const visible = useMemo(() => {
+    const base = filter === 'all' ? documents : documents.filter((doc) => doc.kind === 'output');
+    const needle = trimmed.toLowerCase();
+    const searched = needle ? base.filter((doc) => doc.name.toLowerCase().includes(needle)) : base;
+    return [...searched].sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name);
+      if (sort === 'size') return b.size - a.size;
+      return b.createdAt - a.createdAt;
+    });
+  }, [documents, filter, sort, trimmed]);
 
   const handleFiles = async (files: File[]) => {
     setAdding(true);
@@ -73,49 +107,122 @@ export function FilesScreen() {
 
   const usagePercent = Math.min(100, (totalBytes / STORAGE_CAP) * 100);
 
-  // Approved Files design: grouped by day so long lists stay scannable.
+  // Day-grouped so long lists stay scannable even before search is used.
   const groups = useMemo(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     const midnight = startOfToday.getTime();
+    const yesterdayMidnight = midnight - 24 * 60 * 60 * 1000;
     const today = visible.filter((doc) => doc.createdAt >= midnight);
     const earlier = visible.filter((doc) => doc.createdAt < midnight);
+    const yesterday = earlier.filter((doc) => doc.createdAt >= yesterdayMidnight);
+    const older = earlier.filter((doc) => doc.createdAt < yesterdayMidnight);
     return [
       { label: 'Today', docs: today },
-      { label: 'Earlier', docs: earlier },
+      { label: 'Yesterday', docs: yesterday },
+      { label: 'Earlier', docs: older },
     ].filter((group) => group.docs.length > 0);
   }, [visible]);
 
   return (
-    <div className="pb-6" data-testid="files-screen">
+    <div className="pb-4" data-testid="files-screen">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),16px)] backdrop-blur-xl">
         <div className="flex items-baseline justify-between">
           <h1 className="text-[27px] font-semibold tracking-[-0.028em] text-ink">Files</h1>
-          <span className="tnum text-meta text-muted">{pluralize(documents.length, 'file')}</span>
-        </div>
-        <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-card text-accent">
-            <Icon name="files" size={16} />
+          <span className="tnum text-meta text-muted" data-testid="files-count">
+            {pluralize(documents.length, 'file')}
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between">
-              <p className="text-[12.5px] font-semibold text-ink">On-device storage</p>
-              <p className="tnum text-[11px] text-muted">{formatBytes(totalBytes)}</p>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/70" role="img" aria-label={`${Math.round(usagePercent)}% of local storage budget used`}>
-              <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-[#818CF8]"
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max(2, usagePercent)}%` }}
-                transition={{ duration: 0.5, ease: 'easeOut' }}
-              />
-            </div>
+        </div>
+
+        <label className="mt-3 flex h-12 items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-accent/60">
+          <Icon name="search" size={16} className="shrink-0 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search by file name"
+            aria-label="Search files by name"
+            data-testid="files-search"
+            className="h-12 w-full min-w-0 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted/70 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear file search"
+              data-testid="files-search-clear"
+              className="flex h-12 w-9 shrink-0 items-center justify-center rounded-full text-muted"
+            >
+              <Icon name="close" size={15} />
+            </button>
+          ) : null}
+        </label>
+
+        {/* One slim storage line instead of a card — the list keeps the vertical space. */}
+        <div className="mt-2.5" data-testid="files-storage">
+          <div className="flex items-baseline justify-between">
+            <p className="text-[11px] font-medium text-muted">On-device storage</p>
+            <p className="tnum text-[11px] text-muted">
+              {formatBytes(totalBytes)} of {formatBytes(STORAGE_CAP)}
+            </p>
           </div>
+          <div
+            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/70"
+            role="img"
+            aria-label={`${Math.round(usagePercent)}% of local storage budget used`}
+          >
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-[#818CF8]"
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.max(2, usagePercent)}%` }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex items-center gap-2">
+          <div
+            className="-ml-0 flex flex-1 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            aria-label="Filter files"
+            data-testid="files-filter"
+          >
+            {([
+              { value: 'all' as const, label: `All ${documents.length}` },
+              { value: 'outputs' as const, label: 'Created here' },
+            ]).map((option) => {
+              const active = filter === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(option.value)}
+                  data-testid={`files-filter-${option.value}`}
+                  className={`flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
+                    active ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSort(NEXT_SORT[sort])}
+            aria-label={`Sort files by ${SORT_LABEL[sort].toLowerCase()} — tap to change`}
+            data-testid="files-sort"
+            className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold text-muted"
+          >
+            {SORT_LABEL[sort]}
+            <Icon name="chevron-right" size={13} className="rotate-90" />
+          </button>
         </div>
       </header>
 
       <div className="px-4 pt-3">
-        {/* Approved inline status strips — the space is reserved above the list, never over it. */}
         {usagePercent >= 80 && !warningDismissed ? (
           <div className="mb-2.5">
             <StatusStrip
@@ -142,104 +249,105 @@ export function FilesScreen() {
             />
           </div>
         ) : null}
+
+        {visible.length > 0 ? (
+          <motion.div variants={listContainer} initial="initial" animate="animate" className="space-y-3">
+            {groups.map((group) => (
+              <div key={group.label} className="space-y-2">
+                <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">
+                  {group.label}
+                </p>
+                {group.docs.map((doc) => (
+                  <motion.div key={doc.id} variants={listItem}>
+                    <LibraryFileRow
+                      doc={doc}
+                      readBytes={readBytes}
+                      onOpen={() => navigate(`/reader?id=${doc.id}`)}
+                      onDelete={() => setPendingDelete(doc.id)}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            ))}
+          </motion.div>
+        ) : loading ? (
+          <div className="space-y-2" aria-hidden="true" data-testid="files-loading">
+            <div className="h-[72px] animate-pulse rounded-[18px] border border-line bg-surface/60" />
+            <div className="h-[72px] animate-pulse rounded-[18px] border border-line bg-surface/60" />
+            <div className="h-[72px] animate-pulse rounded-[18px] border border-line bg-surface/60" />
+          </div>
+        ) : trimmed.length > 0 ? (
+          <EmptyState
+            icon="search"
+            title="No files match"
+            description={`Nothing here is called “${trimmed}”. Try a shorter search or clear it.`}
+            testId="files-empty"
+            action={
+              <Button
+                label="Clear search"
+                icon="close"
+                variant="secondary"
+                size="md"
+                fullWidth
+                testId="files-clear-search"
+                onClick={() => setQuery('')}
+              />
+            }
+          />
+        ) : (
+          <EmptyState
+            icon="files"
+            title={filter === 'outputs' ? 'No results yet' : 'Your files live here'}
+            description={
+              filter === 'outputs'
+                ? 'Files you create with any tool can be kept on this device.'
+                : 'Add a PDF or load the sample. Everything stays in this app’s private storage.'
+            }
+            testId="files-empty"
+            action={
+              <Button
+                label="Load sample PDF"
+                icon="sparkles"
+                loading={loadingSample}
+                loadingLabel="Creating…"
+                testId="files-load-sample"
+                fullWidth
+                onClick={() => void loadSample()}
+              />
+            }
+          />
+        )}
+
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[10.5px] text-muted">
+          <Icon name="lock" size={12} />
+          Files are kept in private app storage
+          {outputCount > 0 ? <span className="tnum">· {outputCount} created here</span> : null}
+        </p>
+      </div>
+
+      {/* Pinned import action, in the thumb zone like Home. */}
+      <div className="sticky bottom-0 z-20 mt-3 px-4 pb-1 pt-2">
         <PdfPicker
           onFiles={handleFiles}
           multiple
           disabled={adding}
           testId="files-add"
-          title={adding ? 'Reading PDFs…' : 'Add PDFs to this device'}
+          title={adding ? 'Reading PDFs…' : 'Import PDFs'}
           hint="Stored locally · never uploaded"
-          compact
-        />
-
-        <div className="mt-3">
-          <Segmented
-            options={[
-              { value: 'all', label: `All ${documents.length}` },
-              { value: 'outputs', label: 'Created here' },
-            ]}
-            value={filter}
-            onChange={setFilter}
-            testId="files-filter"
-            ariaLabel="Filter files"
-            compact
-          />
-        </div>
-
-        <div className="mt-3">
-          {visible.length > 0 ? (
-            <motion.div variants={listContainer} initial="initial" animate="animate" className="space-y-2">
-              {groups.map((group) => (
-                <div key={group.label} className="space-y-2">
-                  <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">
-                    {group.label}
-                  </p>
-                  {group.docs.map((doc) => (
-                <motion.div key={doc.id} variants={listItem}>
-                  <FileRow
-                    name={doc.name}
-                    meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}`}
-                    icon={doc.kind === 'output' ? 'sparkles' : 'page'}
-                    badge={
-                      doc.kind === 'output' ? (
-                        <span className="rounded-full border border-success/25 bg-success-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-success">
-                          Output
-                        </span>
-                      ) : null
-                    }
-                    onPress={() => navigate(`/reader?id=${doc.id}`)}
-                    testId={`file-row-${doc.id.slice(0, 6)}`}
-                    actions={
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete(doc.id)}
-                        aria-label={`Delete ${doc.name}`}
-                        data-testid={`file-delete-${doc.id.slice(0, 6)}`}
-                        className="flex h-12 w-12 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    }
-                  />
-                </motion.div>
-                  ))}
-                </div>
-              ))}
-            </motion.div>
-          ) : loading ? (
-            <div className="space-y-2" aria-hidden="true">
-              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-surface/60" />
-              <div className="h-[64px] animate-pulse rounded-2xl border border-line bg-surface/60" />
-            </div>
-          ) : (
-            <EmptyState
-              icon="files"
-              title={filter === 'outputs' ? 'No results yet' : 'Your files live here'}
-              description={
-                filter === 'outputs'
-                  ? 'Files you create with any tool can be kept on this device.'
-                  : 'Add a PDF or load the sample. Everything stays in this app’s private storage.'
-              }
-              testId="files-empty"
-              action={
-                <Button
-                  label="Load sample PDF"
-                  icon="sparkles"
-                  loading={loadingSample}
-                  loadingLabel="Creating…"
-                  testId="files-load-sample"
-                  fullWidth
-                  onClick={() => void loadSample()}
-                />
-              }
-            />
+          trigger={(open) => (
+            <button
+              type="button"
+              onClick={open}
+              disabled={adding}
+              data-testid="files-add"
+              aria-label={adding ? 'Reading PDFs' : 'Import PDFs'}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[14px] font-semibold text-white disabled:opacity-70"
+            >
+              <Icon name="plus" size={17} strokeWidth={2.2} />
+              {adding ? 'Reading PDFs…' : 'Import PDFs'}
+            </button>
           )}
-        </div>
-
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[10.5px] text-muted">
-          <Icon name="lock" size={12} />
-          Files are kept in private app storage
-        </p>
+        />
       </div>
 
       <Sheet
@@ -280,5 +388,66 @@ export function FilesScreen() {
         </div>
       </Sheet>
     </div>
+  );
+}
+
+interface LibraryFileRowProps {
+  doc: StoredDocumentMeta;
+  readBytes: (id: string) => Promise<Uint8Array | null>;
+  onOpen: () => void;
+  onDelete: () => void;
+}
+
+/**
+ * Loads the stored bytes for one document so the row can show a real first-page
+ * preview. Bytes are read lazily per row and the row falls back to a glyph while
+ * loading, so a long library never blocks on rendering.
+ */
+function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProps) {
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void readBytes(doc.id)
+      .then((value) => {
+        if (alive) setBytes(value);
+      })
+      .catch(() => {
+        /* fall back to the glyph */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [doc.id, readBytes]);
+
+  const shortId = doc.id.slice(0, 6);
+
+  return (
+    <FileRow
+      name={doc.name}
+      bytes={bytes}
+      meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}`}
+      icon={doc.kind === 'output' ? 'sparkles' : 'page'}
+      badge={
+        doc.kind === 'output' ? (
+          <span className="rounded-full border border-success/25 bg-success-soft px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.05em] text-success">
+            Output
+          </span>
+        ) : null
+      }
+      onPress={onOpen}
+      testId={`file-row-${shortId}`}
+      actions={
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Delete ${doc.name}`}
+          data-testid={`file-delete-${shortId}`}
+          className="flex h-12 w-12 items-center justify-center rounded-xl text-muted"
+        >
+          <Icon name="trash" size={16} />
+        </button>
+      }
+    />
   );
 }

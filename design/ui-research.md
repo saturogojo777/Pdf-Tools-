@@ -252,3 +252,11 @@ Re-read the current platform guidance before drawing new options. Sources:
   categories), then a section per category with an uppercase label + hairline rule and a
   two-column tile grid (gradient icon chip, title, one-line description, chevron).
   Empty results keep the "Reset filters" recovery path.
+- **Files — option I** ("lean rows + pinned import"), picked from
+  `design/redesign/files-option-i.png`. Implemented in `src/screens/FilesScreen.tsx`:
+  live `N files` counter, a name search field, one slim storage line (label + `used of
+  200 MB` + 6 px meter) instead of a card, `All N` / `Created here` chips with a
+  Newest → Name → Size sort toggle, Today / Yesterday / Earlier groups, rows that stream
+  their real first-page preview through `readBytes`, and a pinned `+ Import PDFs` pill in
+  the thumb zone (new `PdfPicker trigger` render prop). Search misses get their own
+  "Clear search" recovery state.
