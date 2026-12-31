@@ -134,7 +134,7 @@ export function MergeTool() {
                       onClick={() => selection.remove(file.id)}
                       aria-label={`Remove ${file.name}`}
                       data-testid={`merge-remove-${index}`}
-                      className="flex h-12 w-12 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+                      className="flex h-12 w-12 items-center justify-center rounded-xl text-muted transition-colors"
                     >
                       <Icon name="trash" size={15} />
                     </button>
@@ -167,7 +167,7 @@ export function MergeTool() {
               disabled={selection.sampleLoading}
               data-testid="merge-load-samples"
               aria-label="Load three sample PDFs"
-              className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface/70 px-3 text-center transition-colors hover:border-accent/40 disabled:opacity-60"
+              className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface/70 px-3 text-center transition-colors disabled:opacity-60"
             >
               <Icon name="sparkles" size={16} className="text-accent" />
               <span className="text-[12px] font-semibold text-ink">

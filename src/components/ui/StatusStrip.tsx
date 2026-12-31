@@ -66,7 +66,7 @@ export function StatusStrip({ tone, title, detail, icon, action, onDismiss, test
             onClick={onDismiss}
             aria-label="Dismiss message"
             data-testid={`${testId}-dismiss`}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted transition-colors"
           >
             <Icon name="close" size={13} />
           </button>

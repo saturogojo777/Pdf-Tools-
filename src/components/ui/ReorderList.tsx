@@ -41,7 +41,7 @@ function ReorderRow<T>({
       aria-label={`Reorder item ${index + 1}. Drag or use the arrow buttons.`}
       data-testid={`reorder-handle-${index}`}
       onPointerDown={(event) => controls.start(event)}
-      className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted/70 hover:text-ink active:cursor-grabbing"
+      className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted/70 active:cursor-grabbing"
       style={{ touchAction: 'none' }}
     >
       <Icon name="grip" size={16} />

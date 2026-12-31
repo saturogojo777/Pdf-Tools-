@@ -8,12 +8,12 @@ type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-accent text-white shadow-accent hover:bg-accent-strong disabled:bg-accent/40 disabled:shadow-none',
+    'bg-accent text-white shadow-accent disabled:bg-accent/40 disabled:shadow-none',
   secondary:
-    'bg-card text-ink border border-line shadow-card hover:border-accent/40 disabled:text-muted',
-  ghost: 'bg-transparent text-muted hover:text-ink hover:bg-card/70 disabled:text-muted/50',
-  danger: 'bg-danger/12 text-danger border border-danger/30 hover:bg-danger/20',
-  success: 'bg-success/12 text-success border border-success/30 hover:bg-success/20',
+    'bg-card text-ink border border-line shadow-card disabled:text-muted',
+  ghost: 'bg-transparent text-muted disabled:text-muted/50',
+  danger: 'bg-danger/12 text-danger border border-danger/30',
+  success: 'bg-success/12 text-success border border-success/30',
 };
 
 const SIZES: Record<Size, string> = {

@@ -23,7 +23,7 @@ export function ScreenHeader({ title, subtitle, onBack, actions, testId, eyebrow
             onClick={onBack}
             aria-label="Go back"
             data-testid="header-back"
-            className="-ml-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-card"
+            className="-ml-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ink transition-colors"
           >
             <Icon name="chevron-left" size={22} strokeWidth={2} />
           </button>

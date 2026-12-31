@@ -69,7 +69,7 @@ export function PdfPicker({
             handle(event.dataTransfer.files);
           }}
           className={`group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed text-center transition-colors disabled:opacity-60 ${
-            dragging ? 'border-accent bg-accent-soft' : 'border-line bg-surface/70 hover:border-accent/45'
+            dragging ? 'border-accent bg-accent-soft' : 'border-line bg-surface/70'
           } ${compact ? 'min-h-[64px] px-4 py-3' : 'min-h-[132px] px-5 py-6'}`}
         >
           <span

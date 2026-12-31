@@ -339,7 +339,7 @@ export function MarkupTool() {
                             setHorizontal(column);
                           }}
                           className={`relative h-12 rounded-xl border transition-colors ${
-                            activePosition ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/40'
+                            activePosition ? 'border-accent bg-accent-soft' : 'border-line bg-surface'
                           }`}
                         >
                           <span className="absolute inset-2 rounded-md border border-line/70" aria-hidden="true" />

@@ -113,7 +113,7 @@ export function ImagesToPdfTool() {
             disabled={selection.busy}
             data-testid="images-picker"
             aria-label="Choose images"
-            className="flex min-h-[132px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface/70 px-5 py-6 text-center transition-colors hover:border-accent/45 disabled:opacity-60"
+            className="flex min-h-[132px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface/70 px-5 py-6 text-center transition-colors disabled:opacity-60"
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-card text-accent">
               <Icon name="images" size={20} />
@@ -172,7 +172,7 @@ export function ImagesToPdfTool() {
                   onClick={() => selection.remove(image.id)}
                   aria-label={`Remove ${image.name}`}
                   data-testid={`images-remove-${index}`}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl text-muted hover:bg-danger/10 hover:text-danger"
+                  className="flex h-12 w-12 items-center justify-center rounded-xl text-muted"
                 >
                   <Icon name="trash" size={15} />
                 </button>

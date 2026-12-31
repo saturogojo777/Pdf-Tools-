@@ -40,7 +40,7 @@ export function Segmented<T extends string>({ options, value, onChange, testId, 
             data-testid={`${testId}-${option.value}`}
             onClick={() => onChange(option.value)}
             className={`relative flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors ${
-              active ? 'text-white' : 'text-muted hover:text-ink'
+              active ? 'text-white' : 'text-muted'
             }`}
           >
             {active ? (
@@ -129,7 +129,7 @@ export function Stepper({ value, min, max, onChange, label, testId, suffix }: St
           data-testid={`${testId}-decrease`}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
+          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors disabled:text-muted/40"
         >
           <Icon name="close" size={14} className="rotate-45" />
         </button>
@@ -143,7 +143,7 @@ export function Stepper({ value, min, max, onChange, label, testId, suffix }: St
           data-testid={`${testId}-increase`}
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors hover:bg-card disabled:text-muted/40"
+          className="flex h-12 w-12 items-center justify-center rounded-lg text-ink transition-colors disabled:text-muted/40"
         >
           <Icon name="plus" size={14} />
         </button>

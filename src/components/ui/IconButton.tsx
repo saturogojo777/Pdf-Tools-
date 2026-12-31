@@ -13,8 +13,8 @@ interface IconButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
 /** 44px circular-by-default icon action with an explicit accessible label. */
 export function IconButton({ icon, label, testId, tone = 'default', size = 'md', className = '', ...rest }: IconButtonProps) {
   const tones: Record<string, string> = {
-    default: 'text-muted hover:text-ink',
-    danger: 'text-muted hover:text-danger',
+    default: 'text-muted',
+    danger: 'text-muted',
     accent: 'text-accentink',
   };
   // Even the small variant keeps a 44x44 hit area; only the glyph shrinks.

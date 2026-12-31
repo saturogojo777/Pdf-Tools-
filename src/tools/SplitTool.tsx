@@ -274,7 +274,7 @@ export function SplitTool() {
               disabled={sorted.length === 0}
               data-testid="split-clear"
               aria-label="Clear page selection"
-              className="min-h-[48px] shrink-0 rounded-lg px-2 text-[11px] font-semibold text-muted transition-colors hover:text-ink disabled:opacity-40"
+              className="min-h-[48px] shrink-0 rounded-lg px-2 text-[11px] font-semibold text-muted transition-colors disabled:opacity-40"
             >
               Clear
             </button>
