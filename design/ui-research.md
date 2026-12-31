@@ -277,3 +277,13 @@ Re-read the current platform guidance before drawing new options. Sources:
   "Opened at the last page you read" note explains why the file did not start at page 1.
 - The whole-app redesign is therefore complete: Home C · Tools G · Files I · Settings L ·
   Reader N, all on the same 48px / tonal-surface / four-state rules.
+
+### Device coverage (post-redesign)
+- `e2e/maestro/smoke.yaml` drives Home → Tools → Merge → back on the CI emulator.
+- `e2e/tab-check.mjs` runs afterwards: it restarts the app, asserts the shell, taps the Files
+  and Settings tabs by exact UiAutomator label, opens the first stored document to assert the
+  Reader chrome (document meta, page rail, no bottom nav), then backs out. It exists because
+  Maestro's text selector cannot address the WebView bottom nav (content-desc only).
+- The script also publishes a "Home probe" annotation with the real on-screen labels, which is
+  how the earlier "Launcher isn't responding" ANR flake was identified; it now dismisses ANR
+  dialogs and waits until the app owns the window before either check runs.
