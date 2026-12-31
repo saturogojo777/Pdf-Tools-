@@ -56,3 +56,12 @@ appId: com.pageforge.app
 - tapOn: '.*Close sheet.*'
 - back
 - takeScreenshot: 04-back-to-tools
+
+# 5. Files tab (approved option I): the lean header, storage line and pinned import
+- tapOn: 'Files'
+- extendedWaitUntil:
+    visible: '.*On-device storage.*'
+    timeout: 20000
+- assertVisible: '.*Import PDFs.*'
+- assertVisible: '.*[0-9]+ files?.*'
+- takeScreenshot: 05-files
