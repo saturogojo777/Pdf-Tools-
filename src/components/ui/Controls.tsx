@@ -268,7 +268,7 @@ export function Field({
         {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}
       </span>
       <span
-        className={`flex min-h-[46px] items-center gap-2 rounded-xl border bg-surface px-3 transition-colors focus-within:border-accent/70 ${
+        className={`flex min-h-[48px] items-center gap-2 rounded-xl border bg-surface px-3 transition-colors focus-within:border-accent ${
           error ? 'border-danger/60' : 'border-line'
         }`}
       >
@@ -282,7 +282,7 @@ export function Field({
           autoComplete={autoComplete}
           minLength={minLength}
           data-testid={testId}
-          className="h-[44px] w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted/70"
+          className="h-12 w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted/70"
         />
         {trailing}
       </span>

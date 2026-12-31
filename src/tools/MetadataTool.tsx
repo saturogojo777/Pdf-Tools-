@@ -158,6 +158,18 @@ export function MetadataTool() {
           {!loading ? (
             <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
               <Field label="Title" value={draft.title} onChange={(value) => setDraft({ ...draft, title: value })} placeholder="Untitled document" testId="metadata-title" />
+              {looksLikeFilePath(draft.title) ? (
+                <div
+                  className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-2.5 py-2"
+                  data-testid="metadata-title-path-hint"
+                >
+                  <Icon name="warning" size={13} className="mt-[1px] shrink-0 text-warning" />
+                  <p className="text-[10.5px] leading-[15px] text-ink">
+                    This file&apos;s title is a Windows file path, which is what viewers will show. Clear it or
+                    write a real title.
+                  </p>
+                </div>
+              ) : null}
               <Field label="Author" value={draft.author} onChange={(value) => setDraft({ ...draft, author: value })} placeholder="Who wrote it" testId="metadata-author" />
               <Field label="Subject" value={draft.subject} onChange={(value) => setDraft({ ...draft, subject: value })} placeholder="What it is about" testId="metadata-subject" />
               <Field
@@ -208,4 +220,11 @@ export function MetadataTool() {
       />
     </ToolScreen>
   );
+}
+
+/** Word and some print drivers store the source path as the PDF title. Say so, don't hide it. */
+function looksLikeFilePath(title: string): boolean {
+  const trimmed = title.trim();
+  if (trimmed.length < 6) return false;
+  return /^[A-Za-z]:\\/.test(trimmed) || /^\\\\/.test(trimmed) || /^\/Users\//.test(trimmed) || /^\/home\//.test(trimmed);
 }

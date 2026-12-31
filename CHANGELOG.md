@@ -4,6 +4,24 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.1.1 — 2026-12-31 (`versionCode 5`)
+
+Fixes from auditing the installed 1.1.0 build on a real phone.
+
+- **Keyboard no longer hides the primary action.** The Android shell was missing
+  `@capacitor/keyboard`, so on Android 15 edge-to-edge the WebView never shrank when the
+  keyboard opened and sticky tool footers ("Save details") disappeared behind it. The plugin is
+  installed with `resize: 'body'` (plus `resizeOnFullScreen`), which is the supported fix.
+- **Single focus ring.** The generic `:focus-visible` outline (2px, offset 2px) also applied to
+  text inputs, so a focused field drew its own wrapper border *and* an offset ring. Inputs now
+  rely on the wrapper's accent border, which is drawn at the same radius.
+- **Fields meet the 48px rule.** Text fields were 46px tall with a 44px input; both are 48px now.
+- **Home and Files pins are opaque.** The 2×2 quick-tool cards use the vertical card (titles were
+  truncated to "M…"), and both pinned import bars sit on an opaque canvas surface instead of
+  letting list rows show through.
+- **Edit Metadata explains a path-shaped title.** Word and some print drivers store the source
+  path as the PDF title; the tool now says so and offers to clear or rewrite it.
+
 ## 1.1.0 — 2026-12-31 (`versionCode 4`)
 
 The whole-app redesign: every screen was designed before it was built, two research-informed

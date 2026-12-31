@@ -21,6 +21,16 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: true,
     captureInput: true,
   },
+  plugins: {
+    // Android 15 runs edge-to-edge, so the system keyboard does not shrink the WebView on its
+    // own: sticky tool footers ("Save details") ended up behind the keyboard. Resizing the body
+    // keeps every pinned action visible while typing, without a JS workaround.
+    Keyboard: {
+      resize: 'body',
+      resizeOnFullScreen: true,
+      style: 'dark',
+    },
+  },
   server: {
     androidScheme: 'https',
   },

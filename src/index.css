@@ -118,6 +118,16 @@ button {
   border-radius: 10px;
 }
 
+/*
+ * Text fields show focus through their own wrapper (border + surface change). The generic
+ * 2px offset ring on top of that read as a doubled, misaligned border on device.
+ */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;

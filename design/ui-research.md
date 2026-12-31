@@ -294,3 +294,13 @@ Re-read the current platform guidance before drawing new options. Sources:
 - The pinned "Import a PDF" / "Import PDFs" bars had transparent backgrounds, so list content
   showed through and looked clipped. Both now sit on an opaque canvas surface with a hairline,
   which is also why the screenshots' bottom card looked cut in half.
+
+### Fixes from the second on-device audit (v1.1.0 → 1.1.1)
+- Text fields: the global `:focus-visible` ring (2px, offset 2px) stacked on the field's own
+  wrapper border, so a focused input showed two misaligned rounded rectangles. Inputs now show
+  focus through the wrapper only; fields are 48px tall (were 46/44).
+- Keyboard: without `@capacitor/keyboard`, Android 15 edge-to-edge never shrank the WebView when
+  the keyboard opened, and sticky tool footers vanished behind it. The plugin now runs with
+  `resize: 'body'` + `resizeOnFullScreen`.
+- Edit Metadata warns when the stored title is a filesystem path (Word/print drivers do this),
+  because that is what every PDF viewer will show.
