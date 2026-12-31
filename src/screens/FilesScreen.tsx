@@ -326,7 +326,7 @@ export function FilesScreen() {
       </div>
 
       {/* Pinned import action, in the thumb zone like Home. */}
-      <div className="sticky bottom-0 z-20 mt-3 px-4 pb-1 pt-2">
+      <div className="sticky bottom-0 z-20 mt-3 border-t border-line/70 bg-canvas px-4 pb-1.5 pt-2.5">
         <PdfPicker
           onFiles={handleFiles}
           multiple

@@ -287,3 +287,10 @@ Re-read the current platform guidance before drawing new options. Sources:
 - The script also publishes a "Home probe" annotation with the real on-screen labels, which is
   how the earlier "Launcher isn't responding" ANR flake was identified; it now dismisses ANR
   dialogs and waits until the app owns the window before either check runs.
+
+### Fixes found by auditing the installed APK (v1.1.0 screenshots)
+- Home's 2×2 quick tools were still using the horizontal `ToolCard`, so in a ~197 px column the
+  title collapsed to "M…", "Co…" — they now use the vertical card (icon above label).
+- The pinned "Import a PDF" / "Import PDFs" bars had transparent backgrounds, so list content
+  showed through and looked clipped. Both now sit on an opaque canvas surface with a hairline,
+  which is also why the screenshots' bottom card looked cut in half.

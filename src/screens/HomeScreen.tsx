@@ -336,7 +336,7 @@ export function HomeScreen() {
             <motion.div variants={listContainer} initial="initial" animate="animate" className="grid grid-cols-2 gap-2.5">
               {quickTools.map((tool) => (
                 <motion.div key={tool.id} variants={listItem} className="min-w-0">
-                  <ToolCard tool={tool} onPress={() => navigate(tool.route)} />
+                  <ToolCard tool={tool} layout="grid" onPress={() => navigate(tool.route)} />
                 </motion.div>
               ))}
             </motion.div>
@@ -356,7 +356,7 @@ export function HomeScreen() {
       )}
 
       {/* ---------- pinned primary action ---------- */}
-      <div className="sticky bottom-0 z-20 mt-4 px-4 pb-1 pt-2">
+      <div className="sticky bottom-0 z-20 mt-4 border-t border-line/70 bg-canvas px-4 pb-1.5 pt-2.5">
         <input
           ref={inputRef}
           type="file"
