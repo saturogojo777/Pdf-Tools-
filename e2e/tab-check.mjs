@@ -36,26 +36,36 @@ const attr = (node, name) => {
 
 const nodes = (xml) => xml.match(NODE) ?? [];
 
-/** Find a node whose text or content-desc matches, and return its tap point. */
-const findTapPoint = (xml, matcher) => {
+/**
+ * Find the tap point of a node whose text or content-desc equals the expected label exactly.
+ * Exact matching matters: a loose /files/i would happily tap the Home footer ("0 files …").
+ */
+const findTapPoint = (xml, expected) => {
   for (const node of nodes(xml)) {
-    const label = `${attr(node, 'text')} ${attr(node, 'content-desc')}`;
-    if (!matcher.test(label)) continue;
+    const text = attr(node, 'text').trim();
+    const desc = attr(node, 'content-desc').trim();
+    if (text !== expected && desc !== expected) continue;
     const bounds = attr(node, 'bounds').match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
     if (!bounds) continue;
     const [, x1, y1, x2, y2] = bounds.map(Number);
     if (x2 - x1 < 2 || y2 - y1 < 2) continue;
-    return { x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2), label: label.trim() };
+    return { x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2), label: text || desc };
   }
   return null;
 };
 
 const describeLabels = (xml, needle) =>
   nodes(xml)
-    .map((node) => `${attr(node, 'text') || attr(node, 'content-desc')}`)
-    .filter((label) => label && label.toLowerCase().includes(needle))
+    .map((node) => attr(node, 'text') || attr(node, 'content-desc'))
+    .filter((label) => label && label.toLowerCase().includes(needle.toLowerCase()))
     .slice(0, 8)
     .join(' | ') || '(nothing similar in the hierarchy)';
+
+/** First few labels on screen — what a failed assertion actually saw. */
+const screenLabels = (xml) =>
+  [...new Set(nodes(xml).map((node) => attr(node, 'text') || attr(node, 'content-desc')).filter(Boolean))]
+    .slice(0, 12)
+    .join(' | ') || '(empty hierarchy)';
 
 /**
  * --probe prints what the WebView is actually exposing (used as a CI annotation, since this
@@ -74,19 +84,19 @@ if (process.argv.includes('--probe')) {
 
 const CHECKS = [
   {
-    tab: /(^|\s)Files(\s|$)/i,
+    tab: 'Files',
     name: 'Files',
     expect: [
-      { label: 'the storage line', test: /[Oo]n-device storage/ },
-      { label: 'the pinned import button', test: /Import PDFs/ },
+      { label: 'On-device storage', test: /[Oo]n-device storage/ },
+      { label: 'Import PDFs', test: /Import PDFs/ },
     ],
   },
   {
-    tab: /(^|\s)Settings(\s|$)/i,
+    tab: 'Settings',
     name: 'Settings',
     expect: [
-      { label: 'the appearance card', test: /[Aa]ppearance/ },
-      { label: 'the verification card', test: /[Rr]eady to verify/ },
+      { label: 'Appearance', test: /[Aa]ppearance/ },
+      { label: 'Ready to verify', test: /[Rr]eady to verify/ },
     ],
   },
 ];
@@ -103,7 +113,7 @@ relaunch();
 
 const home = dump();
 if (!/PageForge/.test(home) || !/Primary navigation/.test(home)) {
-  failures.push(`shell never rendered — labels: ${describeLabels(home, 'page')}`);
+  failures.push(`shell never rendered — labels: ${screenLabels(home)}`);
 }
 
 for (const check of CHECKS) {
@@ -111,19 +121,24 @@ for (const check of CHECKS) {
   const point = findTapPoint(before, check.tab);
 
   if (!point) {
-    failures.push(
-      `${check.name}: tab not found in the hierarchy — candidates: ${describeLabels(before, check.name.slice(0, 4))}`,
-    );
+    failures.push(`${check.name}: no node labelled exactly "${check.tab}" — labels: ${screenLabels(before)}`);
     continue;
   }
 
   adb('shell', 'input', 'tap', String(point.x), String(point.y));
   sleep(2600);
 
-  const after = dump();
+  let after = dump();
+  // One retry: a tap can land while the web view is still settling.
+  if (!check.expect.every((expectation) => expectation.test.test(after))) {
+    adb('shell', 'input', 'tap', String(point.x), String(point.y));
+    sleep(2600);
+    after = dump();
+  }
+
   for (const expectation of check.expect) {
     if (!expectation.test.test(after)) {
-      failures.push(`${check.name}: ${expectation.label} missing — visible: ${describeLabels(after, expectation.label.split(' ').pop())}`);
+      failures.push(`${check.name}: ${expectation.label} missing — labels: ${screenLabels(after)}`);
     }
   }
 
