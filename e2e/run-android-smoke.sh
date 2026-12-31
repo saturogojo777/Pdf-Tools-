@@ -18,6 +18,42 @@ mkdir -p artifacts/screenshots artifacts/maestro
 
 mark() { echo "$(date -u +%H:%M:%S) $*" >> "$STEPS"; }
 
+# Software-rendered CI emulators sometimes park an "isn't responding" dialog in front of
+# everything (the launcher itself, not our app). Dismiss it, then bring the app forward.
+dismiss_anr() {
+  local dumpxml
+  adb shell uiautomator dump /sdcard/anr.xml > /dev/null 2>&1 || true
+  dumpxml=$(adb shell cat /sdcard/anr.xml 2>/dev/null | tr -d '\r')
+  case "$dumpxml" in
+    *"isn't responding"*|*"Not Responding"*|*"not responding"*)
+      mark "anr dialog detected — dismissing"
+      adb shell input keyevent KEYCODE_BACK > /dev/null 2>&1 || true
+      sleep 2
+      adb shell input keyevent KEYCODE_HOME > /dev/null 2>&1 || true
+      sleep 1
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+# Poll until our activity owns the window; relaunch in between. Returns non-zero only when the
+# app never comes forward, which is a genuine install/launch failure.
+wait_for_foreground() {
+  local i focus
+  for i in $(seq 1 15); do
+    focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r')
+    case "$focus" in
+      *com.pageforge.app*) mark "foreground ok (${focus##* })"; return 0 ;;
+    esac
+    dismiss_anr || true
+    adb shell am start -n com.pageforge.app/.MainActivity > /dev/null 2>&1 || true
+    sleep 4
+  done
+  mark "foreground never reached: ${focus:-unknown}"
+  return 1
+}
+
 if [ ! -f "$APK" ]; then
   mark "missing apk: $APK"
   echo "APK not found at $APK"
@@ -40,6 +76,7 @@ adb shell am force-stop com.pageforge.app > /dev/null 2>&1 || true
 adb logcat -c > /dev/null 2>&1 || true
 adb shell am start -n com.pageforge.app/.MainActivity > artifacts/start.log 2>&1 || true
 sleep 12
+wait_for_foreground || true
 
 # Probe what the WebView exposes before Maestro runs; surfaced as a CI annotation so a blank
 # screen is distinguishable from a bad selector.
@@ -62,6 +99,7 @@ for attempt in 1 2 3; do
   sleep 3
   adb shell am start -n com.pageforge.app/.MainActivity > /dev/null 2>&1 || true
   sleep 15
+  wait_for_foreground || true
   timeout 540 maestro test e2e/maestro/smoke.yaml \
     --test-output-dir "artifacts/maestro/attempt-$attempt" \
     --debug-output "artifacts/maestro/attempt-$attempt/debug" \
