@@ -246,3 +246,9 @@ Re-read the current platform guidance before drawing new options. Sources:
   corrupt-payload safe) and the reader now opens at the stored page and saves progress.
 - Global rule applied app-wide: every interactive control is now ≥48 px tall
   (`Button` sm/md, `IconButton`, rows), matching the Android guidance instead of 44 px.
+- **Tools — option G** ("sectioned tile grid"), picked after the E/F hybrid round from
+  `design/redesign/tools-option-g.png`. Implemented in `src/screens/ToolsScreen.tsx`:
+  live `15 offline` counter, one search field, colour-filled chips (`All 15` + the five
+  categories), then a section per category with an uppercase label + hairline rule and a
+  two-column tile grid (gradient icon chip, title, one-line description, chevron).
+  Empty results keep the "Reset filters" recovery path.
