@@ -34,16 +34,21 @@ unstyled-APK bug that shipped because the CSS bundle was never inspected.
 
 | # | Tool | What actually happens |
 |---|------|-----------------------|
-| 1 | **Merge** | Drag-to-reorder file stack with real page counts, page preview sheet, merged PDF via `pdf-lib` `copyPages` |
-| 2 | **Split / Extract** | Rendered page grid, single / range / custom selection, export one PDF or a ZIP of individual pages |
-| 3 | **Compress** | Smart / Balanced / Max profiles rasterise each page at a set DPI/JPEG quality and rebuild the PDF, reporting the real before → after byte delta (and keeping the original when rasterising would grow it) |
-| 4 | **Organize** | Reorder, rotate 90°, delete pages with undo/redo, then save a reordered copy |
-| 5 | **Images → PDF** | Multi-select JPG/PNG/WebP, per-image size readout, fit/orientation/margin presets |
-| 6 | **PDF → Images** | Selected pages rendered by pdf.js to PNG/JPG at 1×/1.5×/2× + quality, downloadable individually or as a ZIP |
+| 1 | **Merge PDFs** | Drag-to-reorder file stack with real page counts, page preview sheet, merged PDF via `pdf-lib` `copyPages` |
+| 2 | **Split & Extract** | Rendered page grid, single / range / custom selection, export one PDF or a ZIP of individual pages |
+| 3 | **Compress PDF** | Smart / Balanced / Max profiles rasterise each page at a set DPI/JPEG quality and rebuild the PDF, reporting the real before → after byte delta (and keeping the original when rasterising would grow it) |
+| 4 | **Organize Pages** | Reorder, rotate 90°, delete pages with undo/redo, then save a reordered copy |
+| 5 | **Images to PDF** | Multi-select JPG/PNG/WebP, per-image size readout, fit/orientation/margin presets |
+| 6 | **PDF to Images** | Selected pages rendered by pdf.js to PNG/JPG at 1×/1.5×/2× + quality, downloadable individually or as a ZIP |
 | 7 | **Protect / Unlock** | AES encryption with owner/user password checks; real decryption of password-protected PDFs with friendly error messages |
 | 8 | **Watermark / Page numbers** | Live page-accurate preview, opacity/rotation/colour/position controls, optional page numbering |
 | 9 | **Sign / Annotate** | Canvas signature pad (DPR-aware, smoothed strokes, undo/clear), drag + scale placement with keyboard nudging |
-| 10 | **Reader / Inspector** | Real pdf.js canvas rendering, pinch/double-tap zoom, pan, page scrubber, metadata (title/author/producer/dates/encryption) |
+| 10 | **PDF to Text** | Per-page text extraction into one `.txt`, with a page-count and character readout |
+| 11 | **Extract Images** | Pulls every embedded raster image out of a PDF and exports them as a ZIP of PNG/JPG files |
+| 12 | **Repair PDF** | Rebuilds a damaged file through `pdf-lib`, reporting what was recovered and refusing to pretend when nothing could be |
+| 13 | **Edit Metadata** | Reads and rewrites title, author, subject, keywords and creator, with the changed fields listed before saving |
+| 14 | **Compare PDFs** | Page-by-page size and text diff between two documents, with a per-page verdict |
+| 15 | **Reader / Inspector** | Real pdf.js canvas rendering, pinch/double-tap zoom, page rail + jump grid, in-document text search, metadata (title/author/producer/dates/encryption), and reading progress that resumes where you stopped |
 
 Everything is stored locally in IndexedDB (`pageforge` database) plus `localStorage` for the theme/motion preference. No file ever leaves the device.
 
@@ -53,7 +58,9 @@ Everything is stored locally in IndexedDB (`pageforge` database) plus `localStor
 - **Paper Light**: `#F8FAFC` canvas, `#FFFFFF` surface
 - Accents: Indigo `#6366F1`, Emerald `#10B981`, Amber `#F59E0B`, Rose `#F43F5E`
 - Inter (variable, self-hosted via `@fontsource-variable/inter`), `tabular-nums` for every size/count/percentage
-- Bottom navigation on all four top-level screens, ≥44×44 px targets, `env(safe-area-inset-*)` padding, sticky bottom CTA bar that pins above the safe area as the form scrolls
+- Five redesigned screens on one system: Home (search-first dashboard with resume card), Tools (search + category chips over a sectioned tile grid), Files (lean rows, pinned import), Settings (theme previews, storage meter, verification state) and Reader (document-first canvas with a page rail)
+- Bottom navigation on all four top-level screens, **≥48 × 48 px** targets, `env(safe-area-inset-*)` padding, sticky bottom CTA bar that pins above the safe area as the form scrolls
+- Tonal surface ladder instead of drop shadows: canvas → surface → card, with 1 px hairlines; every screen carries loading skeleton, empty-with-one-action, offline and error/retry states
 - Motion: 0.97 tap scale (120 ms spring), 260 ms slide+fade screen transitions, 40 ms list stagger, drag lift to 1.04 with shadow, animated success checkmark and slide-up result sheet. All optional — the OS `prefers-reduced-motion` setting and the in-app toggle are both honoured.
 - Bottom sheets are portalled to `<body>` and sized against the real viewport, and the result sheet pins its Save / Share / Preview / Done row, so actions stay reachable no matter how far the page is scrolled.
 
@@ -91,7 +98,7 @@ The first screen offers a one-tap **Load sample PDF** so the tools can be exerci
 ## Test it
 
 ```bash
-npm test             # vitest run  (14 files, 97 tests)
+npm test             # vitest run  (29 files, 199 tests)
 npm run typecheck    # tsc --noEmit
 ```
 
@@ -146,7 +153,7 @@ downloads the newest APK directly:
 **<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
 
 The asset is rebuilt on every manual CI run and carries `versionName` from `package.json`
-(currently **1.0.1**, `versionCode 2`). Settings → About shows the exact version + commit, so
+(currently **1.1.0**, `versionCode 4`). Settings → About shows the exact version + commit, so
 you can confirm you are running the newest build. If an older install lingers, uninstall it
 once, then install the fresh APK.
 
@@ -259,17 +266,17 @@ open emulator/artifacts/screenshots/03-result.png
 Verified in this repository:
 
 - `npx tsc --noEmit` — clean.
-- `npm test` — **97 tests passing** across 14 files (73 engine, 13 UI/a11y, 5 library, 6 UI→engine flows), using real generated PDFs and a real IndexedDB.
+- `npm test` — **199 tests passing** across 29 files: engine contracts, per-screen behaviour (home, tools, files, settings, reader, progress), accessibility, back handling and UI→engine flows, using real generated PDFs and a real IndexedDB.
 - `npm run build` — production bundle builds successfully; pdf.js worker ships as its own chunk and standard fonts are copied to `dist/pdfjs/standard_fonts/`.
 - Mobile web preview served at 390 × 844 and 412 × 915: routes, bottom nav, tool flows, result sheet, light/dark themes.
-- **GitHub Actions, green end to end** (push + manual dispatch, run [`52210334310`](https://github.com/saturogojo777/Pdf-Tools-/actions/runs/52210334310)): typecheck → 97 tests → production build → Capacitor sync → `assembleDebug` → **5.9 MB `pageforge-debug.apk` artifact**, then on the API 35 emulator: APK install, app launch, and a real **Maestro** run that merges the three generated sample PDFs, reaches the `Merge complete` result sheet and closes it — screenshots, Maestro debug output, the on-device UI hierarchy, `logcat.txt` and `steps.log` uploaded in `pageforge-emulator-artifacts`.
+- **GitHub Actions, green end to end** (push + manual dispatch, run [`52939654136`](https://github.com/saturogojo777/Pdf-Tools-/actions/runs/52939654136)): typecheck → 199 tests → production build → Capacitor sync → release **and** debug APKs, then on the API 35 emulator a two-stage check: **Maestro** merges the three generated sample PDFs and closes the result sheet, and `e2e/tab-check.mjs` restarts the app, taps the Files and Settings tabs by their UiAutomator labels, opens a stored document to verify the new Reader chrome, and dismisses CI-only launcher ANRs before either stage runs. Screenshots, Maestro debug output, the UI hierarchy, `logcat.txt` and `steps.log` are uploaded in `pageforge-emulator-artifacts`.
 
 Not verified inside this workspace (no emulator, no ADB, no Android SDK): native APK launching, on-device WebView rendering, Maestro screenshots, and logcat. Those were verified through CI instead; the artifacts of the latest `Android CI` run — not this README — are the proof of native behaviour.
 
 ## Project conventions
 
 - Every interactive element carries `data-testid` **and** an accessible name (`aria-label` or visible text); E2E flows never rely on coordinates.
-- Minimum 44 × 44 px touch targets, safe-area insets respected on both bottom nav and sticky CTA bars.
+- Minimum 48 × 48 px touch targets, safe-area insets respected on both bottom nav and sticky CTA bars.
 - Sample documents are *generated*, not committed, so the engine path in tests is identical to the one users hit.
 - Regenerate launcher icons, splash screens and web icons with `npm run brand:assets` (requires ImageMagick).
 
