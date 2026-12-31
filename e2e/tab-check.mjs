@@ -191,8 +191,12 @@ const checkReader = () => {
     const reader = waitFor((xml) => /local/.test(xml) && /Previous page/.test(xml), 12, 2500);
     if (reader.ok) {
       const labels = screenLabels(reader.xml);
-      if (!/\d+ \/ \d+/.test(reader.xml)) {
-        failures.push(`Reader: page indicator missing — labels: ${labels}`);
+      // The page indicator renders as separate nodes ("1", " / ", "3"), so check the rail's
+      // "Page N" label and the document meta instead of one combined string.
+      if (!/Page \d+/.test(reader.xml)) {
+        failures.push(`Reader: page rail missing — labels: ${labels}`);
+      } else if (!/\d+ pages? ·/.test(reader.xml)) {
+        failures.push(`Reader: document meta missing — labels: ${labels}`);
       } else if (/Primary navigation/.test(reader.xml)) {
         failures.push('Reader: bottom navigation should be hidden while reading');
       } else {
