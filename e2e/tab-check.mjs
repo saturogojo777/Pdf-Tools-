@@ -137,12 +137,74 @@ const waitForShell = (attempts = 12) => {
 };
 
 const failures = [];
+
+/** Poll until the hierarchy satisfies a predicate, then return it. */
+const waitFor = (predicate, attempts = 10, gap = 2000) => {
+  let xml = '';
+  for (let i = 0; i < attempts; i += 1) {
+    xml = dump();
+    if (predicate(xml)) return { ok: true, xml };
+    sleep(gap);
+  }
+  return { ok: false, xml };
+};
+
 relaunch();
 
 const home = waitForShell();
 if (!/PageForge/.test(home) || !/Primary navigation/.test(home)) {
   failures.push(`shell never rendered — labels: ${screenLabels(home)}`);
 }
+
+/**
+ * Reader coverage: open the first stored document from Files, confirm the redesigned reader
+ * (document meta + page controls, no bottom nav) and come back. Skipped, with a notice, on an
+ * empty library that has no sample loader on screen.
+ */
+const checkReader = () => {
+  const afterChecks = dump();
+  let target = findTapPoint(afterChecks, 'Load sample PDF');
+  if (!target) {
+    // Any row label shaped like "<name>. N pages · size · date" is a document.
+    const row = nodes(afterChecks).find((node) => {
+      const label = attr(node, 'content-desc') || attr(node, 'text');
+      if (!/\d+\s+pages?\s·/.test(label)) return false;
+      const bounds = attr(node, 'bounds').match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
+      return Boolean(bounds) && Number(bounds[3]) - Number(bounds[1]) > 200;
+    });
+    if (row) {
+      const bounds = attr(row, 'bounds').match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/).map(Number);
+      target = {
+        x: Math.round((bounds[1] + bounds[3]) / 2),
+        y: Math.round((bounds[2] + bounds[4]) / 2),
+        label: attr(row, 'content-desc') || attr(row, 'text'),
+      };
+    }
+  }
+
+  if (!target) {
+    console.log('::notice title=Reader check skipped::no document or sample loader on the Files screen');
+    return;
+  }
+  {
+    adb('shell', 'input', 'tap', String(target.x), String(target.y));
+    const reader = waitFor((xml) => /local/.test(xml) && /Previous page/.test(xml), 12, 2500);
+    if (reader.ok) {
+      const labels = screenLabels(reader.xml);
+      if (!/\d+ \/ \d+/.test(reader.xml)) {
+        failures.push(`Reader: page indicator missing — labels: ${labels}`);
+      } else if (/Primary navigation/.test(reader.xml)) {
+        failures.push('Reader: bottom navigation should be hidden while reading');
+      } else {
+        console.log(`ok Reader opened from Files (${target.label.slice(0, 40)})`);
+      }
+    } else {
+      failures.push(`Reader: never showed the document chrome — labels: ${screenLabels(reader.xml)}`);
+    }
+    adb('shell', 'input', 'keyevent', '4');
+    sleep(2500);
+  }
+};
 
 for (const check of CHECKS) {
   const before = dump();
@@ -172,6 +234,7 @@ for (const check of CHECKS) {
 
   if (!failures.some((entry) => entry.startsWith(`${check.name}:`))) {
     console.log(`ok ${check.name} tab (tapped ${point.label} at ${point.x},${point.y})`);
+    if (check.name === 'Files') checkReader();
   }
 }
 
