@@ -105,13 +105,27 @@ const CHECKS = [
 const relaunch = () => {
   adb('shell', 'am', 'force-stop', 'com.pageforge.app');
   adb('shell', 'am', 'start', '-n', 'com.pageforge.app/.MainActivity');
-  sleep(9000);
+  sleep(6000);
+};
+
+/**
+ * Cold-starting a WebView on a software-rendered emulator takes a while, and uiautomator
+ * sometimes dumps an empty tree mid-launch. Poll until the shell is really on screen.
+ */
+const waitForShell = (attempts = 12) => {
+  let xml = '';
+  for (let i = 0; i < attempts; i += 1) {
+    xml = dump();
+    if (/PageForge/.test(xml) && /Primary navigation/.test(xml)) return xml;
+    sleep(3000);
+  }
+  return xml;
 };
 
 const failures = [];
 relaunch();
 
-const home = dump();
+const home = waitForShell();
 if (!/PageForge/.test(home) || !/Primary navigation/.test(home)) {
   failures.push(`shell never rendered — labels: ${screenLabels(home)}`);
 }
