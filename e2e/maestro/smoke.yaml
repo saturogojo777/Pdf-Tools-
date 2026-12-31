@@ -64,7 +64,9 @@ appId: com.pageforge.app
 - takeScreenshot: 04-back-to-tools
 
 # 5. Files tab (approved option I): lean header, storage line, pinned import
-- tapOn: 'Files'
+- tapOn:
+    text: 'Files'
+    index: 0
 - extendedWaitUntil:
     visible: '.*[Oo]n-device storage.*'
     timeout: 20000
@@ -72,7 +74,9 @@ appId: com.pageforge.app
 - takeScreenshot: 05-files
 
 # 6. Settings tab (approved option L): theme previews and the verification card
-- tapOn: 'Settings'
+- tapOn:
+    text: 'Settings'
+    index: 0
 - extendedWaitUntil:
     visible: '.*[Aa]ppearance.*'
     timeout: 20000

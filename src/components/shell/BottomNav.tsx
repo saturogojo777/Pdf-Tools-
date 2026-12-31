@@ -51,10 +51,9 @@ export function BottomNav() {
               <span className={`relative z-10 transition-colors ${active ? 'text-white' : 'text-muted'}`}>
                 <Icon name={tab.icon} size={20} strokeWidth={active ? 2.1 : 1.8} />
               </span>
-              {/* The button carries the accessible name; hiding the visible label keeps the
-                  accessibility tree (and UiAutomator/Maestro) from seeing the same text twice. */}
+              {/* The visible caption stays readable to UiAutomator: Android exposes no text
+                  node for aria-label alone, and Maestro drives the nav by visible text. */}
               <span
-                aria-hidden="true"
                 className={`relative z-10 text-[10px] font-semibold leading-[12px] tracking-[0.01em] transition-colors ${
                   active ? 'text-white' : 'text-muted'
                 }`}
