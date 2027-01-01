@@ -35,6 +35,8 @@ export function CompressTool() {
     !!tool.result &&
     tool.result.beforeSize > 0 &&
     (tool.result.beforeSize - tool.result.size) / tool.result.beforeSize < 0.01;
+  /** Zero photos and "photos we cannot decode" need different advice — both need Rasterise. */
+  const condensedPhotos = (tool.result as CondenseResult | null)?.stats?.photos ?? 0;
 
   const run = async () => {
     if (!file) return;
@@ -87,7 +89,7 @@ export function CompressTool() {
               fullWidth
               disabled={running}
               loading={running}
-              loadingLabel={tool.label || 'Compressing…'}
+              loadingLabel="Compressing…"
               testId="compress-run"
               onClick={() => void run()}
             />
@@ -293,8 +295,9 @@ export function CompressTool() {
         {keepTextTinyGain ? (
           <div className="mt-3 rounded-2xl border border-accent/30 bg-accent-soft p-3">
             <p className="text-[11.5px] leading-[16px] text-accentink">
-              This file barely moved because its page images are not photos keep-text can decode. Rasterise pages
-              rebuilds every page and usually cuts a scan by more than half.
+              {condensedPhotos === 0
+                ? 'There are no embedded photos in this PDF, so keep-text has nothing to re-encode. Rasterise pages always can.'
+                : 'This file barely moved because its page images are masks or CMYK photos that keep-text skips. Rasterise pages rebuilds every page and usually cuts a scan by more than half.'}
             </p>
             <div className="mt-2">
               <Button

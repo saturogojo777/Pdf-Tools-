@@ -165,6 +165,31 @@ describe('keep-text compression guidance', () => {
   });
 });
 
+describe('compress mode guidance', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    window.location.hash = '/';
+    await clearDocuments();
+  });
+
+  it('offers the Rasterise switch when keep-text saves nothing', async () => {
+    window.location.hash = '/tool/compress';
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('compress-sample')).toBeTruthy(), { timeout: 8000 });
+    fireEvent.click(screen.getByTestId('compress-sample'));
+    await waitFor(() => expect(screen.getByTestId('compress-file')).toBeTruthy(), { timeout: 8000 });
+    expect(screen.getByTestId('compress-mode-keep-text').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByTestId('compress-run'));
+    await waitFor(() => expect(screen.getByTestId('result-sheet')).toBeTruthy(), { timeout: 15000 });
+    expect(screen.getByTestId('result-saved').textContent).toBe('No change');
+    const switchButton = screen.getByTestId('compress-try-rasterise');
+    expect(switchButton).toBeTruthy();
+    fireEvent.click(switchButton);
+    // The sheet closes and the method selector now points at Rasterise.
+    await waitFor(() => expect(screen.queryByTestId('result-sheet')).toBeNull());
+  }, 40000);
+});
+
 describe('scoped crash guard', () => {
   it('keeps the rest of the reader alive when only the page view throws', async () => {
     const { InlineBoundary } = await import('@/components/ErrorBoundary');

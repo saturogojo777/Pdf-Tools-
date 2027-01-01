@@ -30,12 +30,17 @@ screen with a card that named no component. This release is those four fixes and
   stale child mounted when the key changes near the end of an exit animation
   (motiondivision/motion#3803, reproduced on Android WebView by the 12.43 line this app ships). The
   screen now swaps immediately with an entrance animation only.
+- **Compress progress said one thing three times.** The pinned action button borrowed the engine's
+  step label ("Scanning images") and the pinned bar repeated the panel's sentence; the button now
+  reads "Compressing…" and the bar only mirrors the fraction.
+- **Keep-text guidance matches the file.** A PDF with no embedded photos and a PDF whose photos are
+  skipped for being masks/CMYK get different advice before the Rasterise button.
 - **Layout nits from the same screenshots.** The header title wraps to two lines instead of truncating
   to "p…" beside five actions; the reader's details sheet pins Close to the sheet footer so it is not
   cut off by the gesture bar; the pinned progress bar mirrors only the fraction, because the status
   sentence is already in the progress panel right above it.
 
-Verification: `tsc` clean, **337 tests / 44 files** green, including a new
+Verification: `tsc` clean, **338 tests / 44 files** green, including a new
 `device-regressions.test.tsx` (URL-revocation order, failed-page card, "no real gain" wording,
 keep-text guidance note, scoped crash guard, rapid route switching). Honest gap: the #310 crash was
 not reproduced off-device, so this release makes it diagnosable and scopes the damage rather than
