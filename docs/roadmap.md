@@ -1,0 +1,83 @@
+# PageForge — honest backlog (after 1.1.2)
+
+Last updated: 2027-01-01 · current version **1.1.2 (versionCode 6)** · branch `arena/fcbfe677-pdf-tools`
+
+This is the "what is still missing" list, written from the code, not from optimism.
+Everything below was verified by reading the source in this repo; nothing here is a guess.
+Order inside each tier = what I would do first.
+
+---
+
+## A. Known defects that still exist (real, reproducible, not yet fixed)
+
+| # | Defect | Where | Impact | Effort |
+|---|--------|-------|--------|--------|
+| A1 | **Storage quota is not handled.** `saveDocument()` throws on `QuotaExceededError` and `library.add()` passes it straight up. The screen that called it shows a generic failure at best; on a 23 MB file with a nearly full profile the file is simply not saved, with no "storage full" explanation and no "delete something" path | `src/lib/fileStore.ts`, `src/state/library.tsx` | silent data loss on big files | **S** (½ day) |
+| A2 | **IndexedDB failure falls back to memory-only with no warning.** `useMemory = true` when IndexedDB is missing/blocked (`fileStore.ts:24,43,98`). Files then live in RAM and vanish on restart. The user is never told | `src/lib/fileStore.ts` | files disappear after app restart on broken WebView/private profiles | **S** |
+| A3 | **`navigator.storage.persist()` is never requested.** Android may evict the WebView origin under storage pressure, which deletes every stored PDF. Settings shows a storage bar against a hard-coded budget, not the real quota (`navigator.storage.estimate()` is unused) | `src/lib/fileStore.ts`, `src/screens/SettingsScreen.tsx` | imported files can disappear at OS discretion | **S** |
+| A4 | **Compression / PDF→images still rasterise on the JS main thread.** Progress is honest but the thread is busy between frames, so scrolling and taps hitch on long jobs. This is the last big "lag" source, and it is exactly what the pdf.js maintainers recommend moving behind `OffscreenCanvas` + a worker | `src/engine/render.ts`, `src/engine/compress.ts`, `src/engine/exportImages.ts` | 239-page compress feels frozen for seconds per page | **L** (2–3 days, needs a real worker + fallback) |
+| A5 | **pdf.js document cache has no LRU limit.** The `WeakMap` in `render.ts` is keyed by the byte instance, so a document is released when its screen unmounts — but multi-file screens (merge, compare, images→PDF) can hold several full documents at once, each with decoded resources | `src/engine/render.ts` (`documentCache`) | high memory on multi-file jobs with scans | **M** |
+| A6 | **Reader search indexes the whole document in RAM.** Text for all pages is kept in state for the session (a 239-page scanned+text file = several MB of strings). Progress now repaints every 5 pages, but the index itself is unbounded | `src/screens/ReaderScreen.tsx` (`ensureTextIndex`) | memory growth on very long files while searching | **M** |
+| A7 | **Files thumbnails are re-rendered on every visit.** They are lazy and bounded now, but nothing is cached across screens; the same 40 px preview is rasterised again each time you enter Files or the Reader rail | `src/components/ui/PageThumb.tsx`, `src/screens/FilesScreen.tsx` | first scroll in Files still does visible work | **M** (persist a small thumb in IndexedDB, keyed by doc id + mtime) |
+| A8 | **The >8 MB thumbnail skip is a blunt constant.** Big files now keep the glyph instead of the real first page. The right fix is A7's persisted thumbnail, then the constant can go | `src/screens/FilesScreen.tsx` (`tooLargeForThumb`) | large files look like "no preview" | **S** after A7 |
+
+**Not a defect, but be honest about verification:** the 239-page / 23.6 MB file from your report was
+never run on your phone from here. The fixes are proven by code analysis, 203 tests and a
+120-page engine audit — the final confirmation has to come from you installing 1.1.2.
+
+---
+
+## B. Feature gaps vs the apps you compete with
+
+What PageForge has today (verified): 15 tools — merge, split, compress, organise/reorder, images→PDF,
+PDF→images, protect (password), unlock, watermark/page numbers, sign (image + text stamp), PDF→text,
+extract embedded images, repair, metadata read/write, compare — plus a reader with page rail, page grid,
+search across pages, zoom/pan and document details. All offline, no account, no upload.
+
+| Gap | Competitor that has it | Why it matters | Effort |
+|-----|------------------------|----------------|--------|
+| B1 **Continuous vertical scroll** in the reader (we paint one page per screen) | every reader: Xodo, Adobe, PDF Expert, MuPDF | the single biggest "feels like a real PDF app" difference; needs a windowed/virtualised list that keeps only ~3 pages alive (we already release bitmaps, so the foundation is there) | **L** |
+| B2 **Table of contents / outline + bookmarks** | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
+| B3 **Text selection + copy** in the reader | all of the above | students and office users copy quotes; we already build a text layer for search, so a selectable layer is the natural next step | **M** |
+| B4 **Real digital signature** (PAdES / certificate) | Adobe, PDF Expert | our "sign" is a visible stamp, flattened into the page — legally weaker than a signed field. Should be labelled honestly in the UI until implemented | **M** (label) / **L** (real signing) |
+| B5 **Fill AcroForm fields** | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
+| B6 **Highlight / freehand annotations** that can be flattened and exported | Xodo (its strongest area) | markup today is watermark + page numbers only | **L** |
+| B7 **OCR** for scanned files | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them. Needs Tesseract WASM — heavy, must stay offline | **L** |
+| B8 **Night / invert mode** while reading | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
+| B9 **Downsampling embedded images instead of re-rasterising pages** | the "proper" fix used by good compressors | keeps the text layer sharp while shrinking scans, instead of flattening every page to a JPEG | **L** |
+| B10 **Persisted recent-thumbnail + last-page memory everywhere** (we store last page per doc already) | all | perceived speed | **S** after A7 |
+
+Deliberately **out of scope forever** (product decision, keep it): cloud accounts, upload/sync,
+telemetry, ads, watermarks on output. The app is offline and private by design; that is its
+differentiator against Adobe/Xodo.
+
+---
+
+## C. Suggested next three steps (in this order)
+
+1. **A1 + A2 + A3 — storage honesty (½–1 day, S).** Quota error copy, memory-fallback banner,
+   `storage.persist()` + real `estimate()` in Settings. These are the only remaining paths where the
+   app can lose a user's file without saying anything. Highest value per hour.
+2. **A4 — worker raster (2–3 days, L).** Move compression and PDF→images to an `OffscreenCanvas`
+   worker with progress messages; fall back to the current path where the WebView lacks it. This
+   retires the last "lag" complaint with proof instead of hope.
+3. **B1 — continuous scroll reader (3–4 days, L).** Virtualised page list, keep 3 bitmaps alive,
+   reuse the existing release logic. This is what makes the app feel like Xodo rather than a viewer
+   with buttons.
+
+If you want visible progress fastest: do **1** and **B8 (night mode)** together, then **A7** — small
+changes, immediately noticeable. If you want the biggest jump: **B1**.
+
+---
+
+## D. How each of these would be verified
+
+- Storage work: a test that forces `QuotaExceededError` (fake IDB) and asserts the user-facing message,
+  a test that IndexedDB is missing → banner shows, and a Settings assertion that `estimate()` is used.
+- Worker raster: engine audit (`src/__tests__/engine-scale.test.tsx`) gains a 240-page compress case
+  with a wall-clock ceiling, plus a main-thread "long task" probe in the WebView smoke test.
+- Continuous scroll: page-recycling unit test (never more than N bitmaps), and an e2e that scrolls a
+  100-page synthetic doc to the end while asserting memory-safe behaviour and correct final page badge.
+
+Everything in this list stays MIT, offline, and reimplemented from scratch — no AGPL/GPL code from
+PaperKnife or PaperKnife+ is used at any point.

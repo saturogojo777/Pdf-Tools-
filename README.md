@@ -27,6 +27,17 @@ unstyled-APK bug that shipped because the CSS bundle was never inspected.
 10. [Privacy and permissions](#privacy-and-permissions)
 11. [Verification status](#verification-status)
 12. [Project conventions](#project-conventions)
+13. [Known gaps and roadmap](#known-gaps-and-roadmap)
+
+---
+
+## Known gaps and roadmap
+
+Honest, code-verified list of what is still missing or imperfect — defects first, then feature gaps
+versus Xodo/Adobe/PDF Expert, then the recommended next three steps:
+
+- [`docs/roadmap.md`](docs/roadmap.md) — remaining backlog with effort estimates
+- [`docs/bug-hunt-1.1.2.md`](docs/bug-hunt-1.1.2.md) — the 1.1.2 root-cause audit and the 120-page engine test results
 
 ---
 
