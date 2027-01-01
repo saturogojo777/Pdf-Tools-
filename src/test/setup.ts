@@ -9,11 +9,23 @@ let cleanupDom: (() => void) | undefined;
 if (typeof window !== 'undefined') {
   // Real IndexedDB semantics in DOM tests, backed by an in-memory implementation.
   await import('fake-indexeddb/auto');
+  // Vitest reuses a worker process for several test files, so a database left behind by the
+  // previous file would leak into the next one (a library of documents where a test expects the
+  // empty state, for example). This setup runs once per file, before that file's imports, so each
+  // file gets a factory that has never been opened. That is what finally explained a red CI run
+  // that no local single-file run could reproduce.
+  const { IDBFactory } = await import('fake-indexeddb');
+  globalThis.indexedDB = new IDBFactory();
   // Vitest runs without globals, so Testing Library's implicit auto-cleanup is not
   // registered. Unmount every tree explicitly before wiping the DOM; otherwise
   // React keeps references to removed nodes (and to portalled dialogs).
   const { cleanup } = await import('@testing-library/react');
   cleanupDom = cleanup;
+  // Testing Library's 1 s default is fine on a fast laptop and tight on a shared CI runner that is
+  // also running a Gradle build. A slow machine should not look like a broken screen, so the poll
+  // window is longer; it still fails fast when a screen genuinely never appears.
+  const { configure } = await import('@testing-library/dom');
+  configure({ asyncUtilTimeout: 4000 });
 }
 
 const isDom = typeof window !== 'undefined' && typeof document !== 'undefined';

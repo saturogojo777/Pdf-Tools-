@@ -34,6 +34,15 @@ The jsdom harness needed two honest shims first: a blob-URL registry (`URL.creat
 exist in jsdom, so every preview silently fell back to its glyph) and an `IntersectionObserver` that
 reports observed nodes as visible (lazy thumbnails otherwise stayed on their skeleton forever).
 
+**Test harness, found because CI went red twice on a green laptop.** Three defects, all in
+`src/test/setup.ts`, none in the app: vitest reuses a worker process across test files, so the
+in-memory IndexedDB of one file leaked into the next (a saved library where a test expected the empty
+state) — each file now gets a factory that was never opened; Testing Library's 1 s poll window is
+tight on a runner that is also compiling Gradle, so it is 4 s (still bounded); and the CI workflow now
+uploads `artifacts/junit-web.xml` when the step fails, because GitHub's log archive has twice been
+undownloadable here and the failing test name was simply lost. The suite was then run three times on
+two workers and once with every CPU core saturated and passed 375/375 every time.
+
 ## 1.8.0 — 2027-01-01 (`versionCode 16`)
 
 Backlog **B3** — drag selection and text notes: the other half of markup. Until now the reader could
