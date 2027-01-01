@@ -5,7 +5,8 @@ import { detectEncryption } from '@/engine/security';
 import { loadPdf } from '@/engine/pdfdoc';
 import { describeError } from '@/engine/errors';
 import { formatBytes, formatDate, pluralize } from '@/lib/format';
-import { captureThumbnail, getThumb } from '@/lib/thumbStore';
+import { captureThumbnail } from '@/lib/thumbStore';
+import { useStoredThumb } from '@/hooks/useStoredThumb';
 import { listContainer, listItem } from '@/lib/motion';
 import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
@@ -425,29 +426,13 @@ interface LibraryFileRowProps {
  */
 function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProps) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   // Reading 20+ MB out of IndexedDB to draw a 40px preview is what made opening Files feel
   // stuck on big documents; those rows use the persisted thumbnail instead.
   const tooLargeForThumb = doc.size > 12 * 1024 * 1024;
-
-  // 1) The persisted preview (written at import time) needs no pdf.js and no file read.
-  useEffect(() => {
-    let alive = true;
-    let url: string | null = null;
-    void getThumb(doc.id)
-      .then((thumb) => {
-        if (!alive || !thumb || thumb.forSize !== doc.size) return;
-        url = URL.createObjectURL(new Blob([new Uint8Array(thumb.bytes)], { type: 'image/jpeg' }));
-        setThumbUrl(url);
-      })
-      .catch(() => {
-        /* fall through to the live render */
-      });
-    return () => {
-      alive = false;
-      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-    };
-  }, [doc.id, doc.size]);
+  // 1) The persisted preview (written at import time) needs no pdf.js and no file read. The shared
+  // hook owns the blob URL lifecycle so a deleted row can never leave a broken image behind.
+  const stored = useStoredThumb(doc.id, doc.size);
+  const thumbUrl = stored.url;
 
   useEffect(() => {
     if (tooLargeForThumb || thumbUrl) return;
@@ -472,6 +457,8 @@ function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProp
   return (
     <FileRow
       name={doc.name}
+      docId={doc.id}
+      docSize={doc.size}
       bytes={thumbUrl ? null : bytes}
       thumbUrl={thumbUrl}
       meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}`}

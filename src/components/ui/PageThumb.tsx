@@ -4,6 +4,7 @@ import { enqueueRender } from '@/lib/renderQueue';
 import { Icon } from './Icon';
 import { Skeleton } from './Controls';
 import { useBlobImage } from '@/hooks/useBlobImage';
+import { getPageThumb, storeFromUrl } from '@/lib/thumbStore';
 
 interface PageThumbProps {
   bytes: Uint8Array | null;
@@ -22,6 +23,11 @@ interface PageThumbProps {
   rounded?: string;
   /** Defer the pdf.js render until the thumbnail scrolls into view (default on). */
   lazy?: boolean;
+  /**
+   * Library document id. With it the thumbnail is served from the persisted page cache and every
+   * fresh render is written back, so a page grid only pays for pdf.js once per page per device.
+   */
+  docId?: string;
 }
 
 /** A real pdf.js thumbnail with shimmer placeholder and graceful failure state. */
@@ -40,8 +46,10 @@ export function PageThumb({
   className = '',
   rounded = 'rounded-xl',
   lazy = true,
+  docId,
 }: PageThumbProps) {
   const [visible, setVisible] = useState(!lazy);
+  const [fromCache, setFromCache] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -65,9 +73,25 @@ export function PageThumb({
   }, [lazy, visible]);
 
   const loadThumb = useCallback(async () => {
-    if (!bytes || !visible) return Promise.reject(new Error('thumbnail not requested'));
-    return enqueueRender(() => renderPageThumbnailUrl(bytes, pageIndex, targetWidth * 2));
-  }, [bytes, pageIndex, targetWidth, visible]);
+    if (!bytes || !visible) throw new Error('thumbnail not requested');
+    if (docId) {
+      try {
+        const cached = await getPageThumb(docId, pageIndex);
+        // A cached preview is only valid for the exact bytes it was made from.
+        if (cached && cached.forSize === bytes.byteLength) {
+          setFromCache(true);
+          return URL.createObjectURL(new Blob([new Uint8Array(cached.bytes)], { type: 'image/jpeg' }));
+        }
+      } catch {
+        /* fall through to a live render */
+      }
+    }
+    setFromCache(false);
+    const url = await enqueueRender(() => renderPageThumbnailUrl(bytes, pageIndex, targetWidth * 2));
+    // Write back what we just paid for, without blocking the paint.
+    if (docId) void storeFromUrl(docId, pageIndex, url, bytes.byteLength);
+    return url;
+  }, [bytes, pageIndex, targetWidth, visible, docId]);
 
   // Same lifecycle rule as the full page: the URL a live <img> points at is only released once its
   // replacement has decoded, so scrolling the rail never leaves a blank or broken thumbnail behind.
@@ -83,6 +107,7 @@ export function PageThumb({
           src={src}
           alt=""
           draggable={false}
+          data-testid={fromCache ? `${testId}-cached` : undefined}
           onLoad={thumb.onImageLoad}
           onError={thumb.onImageError}
           className={`absolute inset-0 h-full w-full ${rounded} object-contain transition-opacity duration-200`}

@@ -41,17 +41,47 @@ if (isDom) {
   }
 
   if (!globalThis.IntersectionObserver) {
+    // jsdom never computes layout, so a lazy list would otherwise stay on its skeleton forever.
+    // Report every observed node as on-screen on the next microtask, which is how the app behaves
+    // when it cannot observe at all.
     globalThis.IntersectionObserver = class {
       root = null;
       rootMargin = '';
       thresholds = [];
-      observe() {}
+      private readonly handler: IntersectionObserverCallback;
+      constructor(handler: IntersectionObserverCallback) {
+        this.handler = handler;
+      }
+      observe(target: Element) {
+        queueMicrotask(() => {
+          this.handler(
+            [{ isIntersecting: true, target, intersectionRatio: 1 } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        });
+      }
       unobserve() {}
       disconnect() {}
       takeRecords() {
         return [];
       }
     } as unknown as typeof IntersectionObserver;
+  }
+
+  // jsdom has no blob URL registry, and the app leans on it for every page bitmap and preview.
+  // A tiny registry keeps the real code path (create → display → revoke) under test.
+  if (typeof URL.createObjectURL !== 'function') {
+    const registry = new Map<string, Blob>();
+    let counter = 0;
+    URL.createObjectURL = ((blob: Blob) => {
+      counter += 1;
+      const url = `blob:pageforge/${counter}`;
+      registry.set(url, blob);
+      return url;
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = ((url: string) => {
+      registry.delete(url);
+    }) as typeof URL.revokeObjectURL;
   }
 
   if (!Element.prototype.scrollIntoView) {

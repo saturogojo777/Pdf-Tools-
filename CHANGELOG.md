@@ -4,6 +4,36 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.9.0 — 2027-01-02 (`versionCode 17`)
+
+Backlog **B10** — page previews are remembered, so no grid pays for pdf.js twice.
+
+- **Every page thumbnail is persisted per document.** `thumbStore` gained a keyed page store
+  (`p:<docId>:<page>`) capped at **400 entries** (roughly 4 KB each, ~1.6 MB worst case) with an LRU
+  index kept next to it, so a long reading session evicts the pages you left behind rather than the
+  storage quota. A thumbnail is only reused when the document's byte length still matches the one it
+  was captured from, so a replaced file never shows the old file's page.
+- **The reader rail and the pages grid read the cache first.** `PageThumb` takes an optional `docId`,
+  asks the store before it asks pdf.js, and writes back whatever it did have to render. A 300-page
+  document's grid is instant on the second visit and costs nothing on a plane.
+- **File rows show the preview on their own.** `FileRow` now owns the saved page-1 lookup (via the new
+  `useStoredThumb` hook) instead of every caller fetching a URL and wiring an effect; the Files list,
+  the Home search results and the reader all get the same behaviour from one place.
+- **Deleting a document deletes its previews.** All 400 slots for that id go with it, in both the
+  IndexedDB and the no-storage fallback path.
+
+Why it is one small change and not a new screen: the memory ceiling is the thing that matters on a
+phone with a 139 MB scan, and a bounded, self-purging cache is invisible when it works and invisible
+when it is empty. Nothing new to learn.
+
+Verification: `tsc` clean, **375 tests / 48 files** green. `thumb-cache.test.tsx` (5 tests) covers the store (round-trip per document, per-page
+isolation, LRU eviction past the cap, per-document purge) and the components: a file row paints the
+stored preview and never calls `renderPageThumbnailUrl`, a preview captured from different bytes is
+ignored, and the reader rail plus pages grid paint their cached pages with **zero** pdf.js renders.
+The jsdom harness needed two honest shims first: a blob-URL registry (`URL.createObjectURL` does not
+exist in jsdom, so every preview silently fell back to its glyph) and an `IntersectionObserver` that
+reports observed nodes as visible (lazy thumbnails otherwise stayed on their skeleton forever).
+
 ## 1.8.0 — 2027-01-01 (`versionCode 16`)
 
 Backlog **B3** — drag selection and text notes: the other half of markup. Until now the reader could

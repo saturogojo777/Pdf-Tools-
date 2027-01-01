@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { captureThumbnail, clearThumbs, deleteThumb } from '@/lib/thumbStore';
+import { captureThumbnail, clearThumbs, deletePageThumbs, deleteThumb } from '@/lib/thumbStore';
 import {
   clearDocuments,
   deleteDocument,
@@ -106,6 +106,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       await deleteDocument(id);
       void deleteThumb(id);
+      // Page previews are cached per document too; a deleted file must not leave 300 orphans behind.
+      void deletePageThumbs(id);
       await refresh();
       void refreshStorage();
     },

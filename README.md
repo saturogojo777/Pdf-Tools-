@@ -124,7 +124,11 @@ npm run typecheck    # tsc --noEmit
 - **Library suite** (`src/__tests__/lib.test.ts`, 5 tests) — byte/date formatting and the IndexedDB store (round-trip, dedupe, delete, usage).
 - **Flow suite** (`src/__tests__/flows.test.tsx`, 6 tests) — drives the real screens: sample load → merge → result sheet, page-grid multi-select → extract, invalid range validation, password protect, and watermarking.
 
-Canvas rendering can't run in jsdom, so page thumbnails/reader canvases are exercised in the browser preview and on the Android emulator instead (see [Verification status](#verification-status)).
+Canvas rendering can't run in jsdom, so live page bitmaps are exercised in the browser preview and on
+the Android emulator instead (see [Verification status](#verification-status)). The **cache** side of
+thumbnails is tested: jsdom's missing blob-URL registry and `IntersectionObserver` are shimmed in
+`src/test/setup.ts`, so a file row, the reader rail and the pages grid are asserted to paint a stored
+preview without calling pdf.js at all.
 
 ## Architecture
 
@@ -170,7 +174,7 @@ downloads the newest APK directly:
 **<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
 
 The asset is rebuilt on every manual CI run and carries `versionName` from `package.json`
-(currently **1.8.0**, `versionCode 16`). Settings → About shows the exact version + commit, so
+(currently **1.9.0**, `versionCode 17`). Settings → About shows the exact version + commit, so
 you can confirm you are running the newest build. If an older install lingers, uninstall it
 once, then install the fresh APK.
 
@@ -283,7 +287,7 @@ open emulator/artifacts/screenshots/03-result.png
 Verified in this repository:
 
 - `npx tsc --noEmit` — clean.
-- `npm test` — **199 tests passing** across 29 files: engine contracts, per-screen behaviour (home, tools, files, settings, reader, progress), accessibility, back handling and UI→engine flows, using real generated PDFs and a real IndexedDB.
+- `npm test` — **375 tests passing** across 48 files: engine contracts, per-screen behaviour (home, tools, files, settings, reader, progress), accessibility, back handling and UI→engine flows, using real generated PDFs and a real IndexedDB.
 - `npm run build` — production bundle builds successfully; pdf.js worker ships as its own chunk and standard fonts are copied to `dist/pdfjs/standard_fonts/`.
 - Mobile web preview served at 390 × 844 and 412 × 915: routes, bottom nav, tool flows, result sheet, light/dark themes.
 - **GitHub Actions, green end to end** (push + manual dispatch, run [`52939654136`](https://github.com/saturogojo777/Pdf-Tools-/actions/runs/52939654136)): typecheck → 199 tests → production build → Capacitor sync → release **and** debug APKs, then on the API 35 emulator a two-stage check: **Maestro** merges the three generated sample PDFs and closes the result sheet, and `e2e/tab-check.mjs` restarts the app, taps the Files and Settings tabs by their UiAutomator labels, opens a stored document to verify the new Reader chrome, and dismisses CI-only launcher ANRs before either stage runs. Screenshots, Maestro debug output, the UI hierarchy, `logcat.txt` and `steps.log` are uploaded in `pageforge-emulator-artifacts`.

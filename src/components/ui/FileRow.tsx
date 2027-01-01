@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { shortName } from '@/lib/format';
 import { Icon, type IconName } from './Icon';
 import { PageThumb } from './PageThumb';
+import { useStoredThumb } from '@/hooks/useStoredThumb';
 
 interface FileRowProps {
   name: string;
@@ -9,6 +10,10 @@ interface FileRowProps {
   bytes?: Uint8Array | null;
   /** Persisted page-1 preview; when present the row skips pdf.js entirely. */
   thumbUrl?: string | null;
+  /** Library document id: lets the row use (and show) the saved preview without loading bytes. */
+  docId?: string;
+  /** Document size, so a replaced file does not reuse an old preview. */
+  docSize?: number;
   icon?: IconName;
   badge?: ReactNode;
   actions?: ReactNode;
@@ -24,6 +29,8 @@ export function FileRow({
   meta,
   bytes,
   thumbUrl,
+  docId,
+  docSize,
   icon = 'page',
   badge,
   actions,
@@ -32,15 +39,20 @@ export function FileRow({
   testId,
   compact,
 }: FileRowProps) {
+  const stored = useStoredThumb(docId && !thumbUrl && !bytes ? docId : undefined, docSize ?? null);
+  const cachedUrl = thumbUrl ?? stored.url;
+
   const body = (
     <>
-      {thumbUrl ? (
+      {cachedUrl ? (
         <div className={`${compact ? 'w-8' : 'w-9'} shrink-0`}>
           <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-lg border border-line bg-card">
             <img
-              src={thumbUrl}
+              src={cachedUrl}
               alt=""
               draggable={false}
+              onLoad={stored.onImageLoad}
+              onError={stored.onImageError}
               className="absolute inset-0 h-full w-full object-contain"
               data-testid={`${testId}-thumb-cached`}
             />
@@ -48,7 +60,15 @@ export function FileRow({
         </div>
       ) : bytes ? (
         <div className={`${compact ? 'w-8' : 'w-9'} shrink-0`}>
-          <PageThumb bytes={bytes} pageIndex={0} targetWidth={44} rounded="rounded-lg" testId={`${testId}-thumb`} label={`${name} first page`} />
+          <PageThumb
+            bytes={bytes}
+            pageIndex={0}
+            targetWidth={44}
+            rounded="rounded-lg"
+            testId={`${testId}-thumb`}
+            label={`${name} first page`}
+            docId={docId}
+          />
         </div>
       ) : (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-accent" aria-hidden="true">

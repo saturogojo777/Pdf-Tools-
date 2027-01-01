@@ -594,7 +594,7 @@ export function ReaderScreen() {
         </div>
 
         {bytes && pageCount > 1 ? (
-          <PageRail bytes={bytes} pageCount={pageCount} pageIndex={pageIndex} onSelect={changePage} />
+          <PageRail bytes={bytes} pageCount={pageCount} pageIndex={pageIndex} onSelect={changePage} docId={doc?.id} />
         ) : null}
 
         <div className="sticky bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
@@ -803,6 +803,7 @@ export function ReaderScreen() {
                 pageIndex={index}
                 targetWidth={96}
                 selected={index === pageIndex}
+                docId={doc?.id}
                 onPress={() => {
                   changePage(index);
                   setPagesOpen(false);
@@ -1338,11 +1339,14 @@ function PageRail({
   pageCount,
   pageIndex,
   onSelect,
+  docId,
 }: {
   bytes: Uint8Array;
   pageCount: number;
   pageIndex: number;
   onSelect: (index: number) => void;
+  /** Library id: page previews are cached per document so scrolling the rail stays instant. */
+  docId?: string;
 }) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const windowSize = 7;
@@ -1390,6 +1394,7 @@ function PageRail({
                 testId={`reader-thumb-${index}-page`}
                 label={`Page ${index + 1}`}
                 rounded="rounded-md"
+                docId={docId}
               />
             </span>
             <span

@@ -204,6 +204,8 @@ export function HomeScreen() {
                     name={doc.name}
                     meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)}`}
                     icon={doc.kind === 'output' ? 'sparkles' : 'page'}
+                    docId={doc.id}
+                    docSize={doc.size}
                     onPress={() => openDocument(doc.id)}
                     testId={`home-search-file-${doc.id.slice(0, 6)}`}
                   />

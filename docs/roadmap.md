@@ -45,7 +45,7 @@ search across pages, zoom/pan and document details. All offline, no account, no 
 | B7 ✅ *fixed 1.6.0* — tesseract.js in-app, eng/urd/ara bundled, invisible text layer + `.txt` export | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them | **L** |
 | B8 ✅ *fixed 1.3.0* — page-only invert, persisted with the scroll preference | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
 | B9 **Downsampling embedded images instead of re-rasterising pages** | the "proper" fix used by good compressors | keeps the text layer sharp while shrinking scans, instead of flattening every page to a JPEG | **L** |
-| B10 **Persisted recent-thumbnail + last-page memory everywhere** (we store last page per doc already) | all | perceived speed | **S** after A7 |
+| B10 ✅ *fixed 1.9.0* — bounded per-page preview cache (400 entries, LRU) read by the rail, pages grid, file rows and search | all | perceived speed | **S** |
 
 Deliberately **out of scope forever** (product decision, keep it): cloud accounts, upload/sync,
 telemetry, ads, watermarks on output. The app is offline and private by design; that is its
@@ -55,7 +55,7 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.8.0 shipped everything above the line, plus B9 and B3.** (1.6.2 was the device-fix release for
+**1.1.3 → 1.9.0 shipped everything above the line, plus B9, B3 and B10.** (1.6.2 was the device-fix release for
 the four defects the 1.6.1 APK showed on a 347-page scan; 1.7.0 shipped B9 — lossless page images are
 now decoded and re-encoded, so "keep text" can shrink a scan without touching a glyph.) All seven
 planned phases are done: storage
@@ -66,10 +66,11 @@ backlog below, in the order that buys the most for the effort:
 1. ~~**B3 — drag selection and text notes (M).**~~ **Shipped in 1.8.0:** pdf.js text runs are mapped
    into selectable boxes, a drag selects in reading order, and a note becomes a standard `/Text`
    annotation plus a `/Highlight` (pins, delete, honest flatten wording, unsaved-work warning).
-2. **B10 — persisted recent thumbnails everywhere (S).** `thumbStore` and the last-page memory exist;
-   wiring them into every grid is a small, visible speed-up.
+2. ~~**B10 — persisted page previews everywhere (S).**~~ **Shipped in 1.9.0:** every thumbnail is
+   cached per document (400 entries, LRU, purged on delete) and the rail, pages grid, file rows and
+   search results all read it before they touch pdf.js.
 3. **B2 — user bookmarks (M).** The outline/TOC shipped in 1.3.0; personal bookmarks are the other
-   half of navigation.
+   half of navigation. **This is next.**
 4. ~~**B9 — downsample embedded images instead of re-rasterising pages (L).**~~ **Shipped in 1.7.0:**
    FlateDecode page bitmaps are decoded (predictors 1/2/10–15), downscaled and re-encoded as JPEG,
    CMYK is an explicit opt-in, and skip reasons are reported with counts. Optional follow-up: a

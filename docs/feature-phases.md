@@ -189,6 +189,27 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 11 — B10: persisted page previews (S) — **DONE in 1.9.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Page store | `src/lib/thumbStore.ts` | `p:<docId>:<page>` keys, `__page_index` LRU list, 400-entry cap, `getPageThumb` / `putPageThumb` / `deletePageThumbs` / `capturePageThumbnail` / `storeFromUrl`; memory fallback mirrors the same order |
+| Staleness | `forSize` byte length | A preview is reused only when the document bytes have not changed length since capture |
+| Thumbnail | `src/components/ui/PageThumb.tsx` | Optional `docId`: cache read before pdf.js, write-back after a live render, `-cached` test id when served from the store |
+| File rows | `src/components/ui/FileRow.tsx` + `src/hooks/useStoredThumb.ts` | The row reads its own page-1 preview; callers stop fetching URLs and wiring effects |
+| Screens | `FilesScreen`, `HomeScreen`, `ReaderScreen` | Files list, Home search results, reader rail (`docId`) and pages grid all read the same cache |
+| Cleanup | `src/state/library.tsx` | Deleting a document purges its 400 slots |
+
+Design options: **A (shipped)** bounded LRU page store read directly by the existing thumbnail
+component; **B** a separate "cover sheet" cache of only page 1 per document (cheaper, ~20 KB total) or
+**C** a full on-disk render of every page on import (fast, but a 300-page import would spend minutes
+before the user sees anything). A wins because it is invisible, self-purging and pays only for pages
+the user actually looks at.
+
+Verification: `thumb-cache.test.tsx` (5 tests). Two test-environment shims were required and are worth
+knowing about: jsdom has no blob-URL registry, so `useBlobImage` never produced a `src`; and its
+`IntersectionObserver` never fires, so lazy thumbnails never left the skeleton.
+
 ### Phase 10 — B3: drag selection + text notes (M) — **DONE in 1.8.0**
 
 | Piece | File | What it does |
