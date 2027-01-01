@@ -1,17 +1,19 @@
 import { motion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { inspectPdf } from '@/engine/inspect';
 import { getOutline, getPageSizes, getPageTextString, type PageGeometry, type PdfOutlineEntry } from '@/engine/render';
 import { ReaderScroll } from '@/components/reader/ReaderScroll';
-import { applyAnnotations, type Annotation, type AnnotationTool } from '@/engine/annotate';
+import { applyAnnotations, type Annotation, type AnnotationTool, type NoteAnnotation } from '@/engine/annotate';
 import { inspectDocument, type QuickDocInfo } from '@/engine/render';
 import { describeError } from '@/engine/errors';
-import { getDocumentProxy, renderPageImageUrl } from '@/engine/render';
+import { getDocumentProxy, getPageTextBoxes, renderPageImageUrl } from '@/engine/render';
 import { describeSearch, findMatches, type PageText, type SearchOutcome } from '@/engine/textSearch';
 import { layoutTextItems } from '@/engine/textLayout';
 import { enqueueRender } from '@/lib/renderQueue';
 import { useBlobImage } from '@/hooks/useBlobImage';
 import { clamp, formatBytes, formatDate, pluralize } from '@/lib/format';
+import type { TextBox, TextSelection } from '@/engine/textBoxes';
+import { TextSelectionLayer } from '@/components/reader/TextSelectionLayer';
 import { getProgress, saveProgress } from '@/lib/progress';
 import { saveFile } from '@/lib/download';
 import { useLibrary } from '@/state/library';
@@ -89,6 +91,14 @@ export function ReaderScreen() {
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [saveMarkupOpen, setSaveMarkupOpen] = useState(false);
   const [savingMarkup, setSavingMarkup] = useState(false);
+  // B3: drag selection + text notes.
+  const [textBoxes, setTextBoxes] = useState<TextBox[] | null>(null);
+  const [boxesError, setBoxesError] = useState<string | null>(null);
+  const [loadingBoxes, setLoadingBoxes] = useState(false);
+  const [selection, setSelection] = useState<TextSelection | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [viewingNote, setViewingNote] = useState<number | null>(null);
 
   const doc = useMemo(() => documents.find((entry) => entry.id === id) ?? null, [documents, id]);
 
@@ -201,6 +211,74 @@ export function ReaderScreen() {
   }, []);
 
   const undoAnnotation = () => setAnnotations((current) => current.slice(0, -1));
+
+  /** Note mode needs one page at a time: switching it on leaves continuous scroll. */
+  const chooseNoteTool = () => {
+    setTool('note');
+    if (prefs.scroll) {
+      setReadingPrefs({ scroll: false });
+      toast.push({
+        title: 'One page at a time',
+        message: 'Notes are attached to page text, so continuous scroll is paused while you add them.',
+        tone: 'info',
+      });
+    }
+  };
+
+  // Text boxes for the visible page, only while the note tool is armed.
+  useEffect(() => {
+    if (!bytes || !annotating || tool !== 'note' || prefs.scroll) {
+      setTextBoxes(null);
+      setBoxesError(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingBoxes(true);
+    setBoxesError(null);
+    void getPageTextBoxes(bytes, pageIndex)
+      .then((boxes) => {
+        if (cancelled) return;
+        setTextBoxes(boxes);
+        if (boxes.length === 0) setBoxesError('This page has no selectable text — it is probably a scan. Use Highlight instead.');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTextBoxes(null);
+        setBoxesError('Text on this page could not be read, so notes are unavailable. Try Highlight instead.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBoxes(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bytes, annotating, tool, prefs.scroll, pageIndex]);
+
+  const addNote = () => {
+    if (!selection) return;
+    const text = noteDraft.trim();
+    if (!text) return;
+    const note: NoteAnnotation = {
+      kind: 'note',
+      pageIndex,
+      x: selection.rect.x,
+      y: selection.rect.y,
+      width: selection.rect.width,
+      height: selection.rect.height,
+      quote: selection.quote.slice(0, 400),
+      text,
+    };
+    setAnnotations((current) => [...current, note]);
+    setSelection(null);
+    setNoteDraft('');
+    setNoteOpen(false);
+    toast.push({ title: `Note added to page ${pageIndex + 1}`, message: 'Save markup to write it into the PDF.', tone: 'success' });
+  };
+
+  const removeNote = (index: number) => {
+    setAnnotations((current) => current.filter((_, position) => position !== index));
+    setViewingNote(null);
+  };
 
   const saveMarkup = async (mode: 'annotations' | 'flatten') => {
     if (!bytes || !doc || annotations.length === 0) return;
@@ -345,6 +423,37 @@ export function ReaderScreen() {
     toast.push({ title: `Page ${page}`, message: searchQuery.trim(), tone: 'info' });
   };
 
+  /** Notes on the visible page, with their position in `annotations` so a pin can delete itself. */
+  const pageNotes = useMemo(
+    () =>
+      annotations.flatMap((annotation, index) =>
+        annotation.kind === 'note' && annotation.pageIndex === pageIndex ? [{ annotation, index }] : [],
+      ),
+    [annotations, pageIndex],
+  );
+
+  const noteToolReady = annotating && tool === 'note' && !prefs.scroll;
+
+  const selectionOverlay =
+    noteToolReady && textBoxes && textBoxes.length > 0 ? (
+      <TextSelectionLayer
+        pageIndex={pageIndex}
+        boxes={textBoxes}
+        active={!noteOpen && viewingNote === null}
+        onSelect={(next) => {
+          setSelection(next);
+          setNoteDraft('');
+          setNoteOpen(true);
+        }}
+        pins={pageNotes.map(({ annotation, index }) => ({
+          x: annotation.x,
+          y: annotation.y,
+          label: `Note ${index + 1} on page ${pageIndex + 1}`,
+          onPress: () => setViewingNote(index),
+        }))}
+      />
+    ) : undefined;
+
   return (
     <div className="flex min-h-full flex-col" data-testid="reader-screen">
       <ScreenHeader
@@ -373,7 +482,17 @@ export function ReaderScreen() {
               label={annotating ? 'Close markup tools' : 'Mark up this page'}
               testId="reader-annotate"
               disabled={!bytes}
-              onClick={() => setAnnotating((current) => !current)}
+              onClick={() => {
+                if (annotating && annotations.length > 0) {
+                  // Closing markup with unsaved marks would silently drop typed notes.
+                  toast.push({
+                    title: `${annotations.length} unsaved mark${annotations.length === 1 ? '' : 's'}`,
+                    message: 'Save markup before leaving markup mode, or they stay on this screen only.',
+                    tone: 'info',
+                  });
+                }
+                setAnnotating((current) => !current);
+              }}
             />
             <IconButton
               icon="list"
@@ -450,6 +569,7 @@ export function ReaderScreen() {
                     nightMode={prefs.night}
                     zoom={zoom}
                     pan={pan}
+                    overlay={selectionOverlay}
                     onZoom={(next, nextPan) => {
                       setZoom(next);
                       if (nextPan) setPan(nextPan);
@@ -517,6 +637,17 @@ export function ReaderScreen() {
                   </button>
                   <button
                     type="button"
+                    onClick={chooseNoteTool}
+                    aria-pressed={tool === 'note'}
+                    data-testid="reader-tool-note"
+                    className={`flex min-h-[48px] flex-1 items-center justify-center gap-1 rounded-lg text-[11.5px] font-semibold ${
+                      tool === 'note' ? 'bg-accent text-white' : 'text-accentink'
+                    }`}
+                  >
+                    <Icon name="pin" size={15} /> Note
+                  </button>
+                  <button
+                    type="button"
                     onClick={undoAnnotation}
                     disabled={annotations.length === 0}
                     aria-label="Undo the last mark"
@@ -536,9 +667,23 @@ export function ReaderScreen() {
                     Save · {annotations.length}
                   </button>
                 </div>
-                <p className="mt-1 px-1 text-[10px] text-muted">
-                  Markup mode: scrolling is paused. Draw on the page, then save.
+                <p className="mt-1 px-1 text-[10px] text-muted" data-testid="reader-annotate-hint">
+                  {tool === 'note'
+                    ? 'Note mode: drag across the words you want to comment on, then type the note.'
+                    : tool === 'ink'
+                      ? 'Draw mode: scrolling is paused. Draw on the page, then save.'
+                      : 'Highlight mode: scrolling is paused. Drag over an area, then save.'}
                 </p>
+                {tool === 'note' && loadingBoxes ? (
+                  <p className="mt-1 px-1 text-[10px] text-muted" data-testid="reader-text-loading">
+                    Reading the page text…
+                  </p>
+                ) : null}
+                {tool === 'note' && boxesError ? (
+                  <p className="mt-1 px-1 text-[10px] text-warn" data-testid="reader-text-error">
+                    {boxesError}
+                  </p>
+                ) : null}
               </div>
             ) : null}
             <div className="flex items-center gap-2">
@@ -725,6 +870,111 @@ export function ReaderScreen() {
         </div>
       </Sheet>
 
+      <Sheet
+        open={noteOpen}
+        onClose={() => {
+          setNoteOpen(false);
+          setSelection(null);
+        }}
+        label="Add a note"
+        testId="reader-note-sheet"
+        footer={
+          <div className="flex gap-2">
+            <Button
+              label="Cancel"
+              variant="secondary"
+              size="md"
+              testId="reader-note-cancel"
+              onClick={() => {
+                setNoteOpen(false);
+                setSelection(null);
+              }}
+            />
+            <Button
+              label="Save note"
+              icon="check"
+              size="md"
+              fullWidth
+              testId="reader-note-save"
+              disabled={noteDraft.trim().length === 0}
+              onClick={addNote}
+            />
+          </div>
+        }
+      >
+        <div className="px-5 pt-2">
+          <p className="text-title text-ink">Add a note</p>
+          <p className="mt-0.5 text-meta text-muted">Page {pageIndex + 1} · saved as a standard PDF comment</p>
+          {selection ? (
+            <blockquote
+              className="mt-3 max-h-[96px] overflow-y-auto rounded-xl border-l-2 border-accent bg-accent-soft px-3 py-2 text-[11.5px] leading-[16px] text-accentink"
+              data-testid="reader-note-quote"
+            >
+              {selection.quote}
+            </blockquote>
+          ) : null}
+          <label className="mt-3 block text-[11.5px] font-medium text-muted" htmlFor="reader-note-input">
+            Your note
+          </label>
+          <textarea
+            id="reader-note-input"
+            data-testid="reader-note-input"
+            value={noteDraft}
+            onChange={(event) => setNoteDraft(event.target.value)}
+            rows={4}
+            maxLength={2000}
+            placeholder="What should a reader know about this passage?"
+            className="mt-1 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-[13px] leading-[18px] text-ink outline-none focus:border-accent"
+          />
+          <p className="mt-1 text-[10px] text-muted">{noteDraft.trim().length}/2000 · stays on this phone until you save</p>
+          <div className="pb-2" />
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={viewingNote !== null}
+        onClose={() => setViewingNote(null)}
+        label="Note"
+        testId="reader-note-view"
+        footer={
+          <div className="flex gap-2">
+            <Button
+              label="Delete note"
+              icon="trash"
+              variant="danger"
+              size="md"
+              testId="reader-note-delete"
+              onClick={() => {
+                if (viewingNote !== null) removeNote(viewingNote);
+              }}
+            />
+            <Button label="Close" variant="secondary" size="md" fullWidth testId="reader-note-close" onClick={() => setViewingNote(null)} />
+          </div>
+        }
+      >
+        <div className="px-5 pt-2">
+          {viewingNote !== null && annotations[viewingNote]?.kind === 'note' ? (
+            (() => {
+              const note = annotations[viewingNote] as NoteAnnotation;
+              return (
+                <>
+                  <p className="text-title text-ink">Note on page {note.pageIndex + 1}</p>
+                  <blockquote className="mt-2 max-h-[96px] overflow-y-auto rounded-xl border-l-2 border-accent bg-accent-soft px-3 py-2 text-[11.5px] leading-[16px] text-accentink">
+                    {note.quote}
+                  </blockquote>
+                  <p className="mt-3 whitespace-pre-wrap text-[13px] leading-[19px] text-ink" data-testid="reader-note-body">
+                    {note.text}
+                  </p>
+                  <div className="pb-2" />
+                </>
+              );
+            })()
+          ) : (
+            <div className="pb-4" />
+          )}
+        </div>
+      </Sheet>
+
       <Sheet open={saveMarkupOpen} onClose={() => setSaveMarkupOpen(false)} label="Save markup" testId="reader-save-markup-sheet">
         <div className="px-5 pt-2">
           <p className="text-title text-ink">Save markup</p>
@@ -886,10 +1136,12 @@ interface ReaderPageAreaProps {
   pan: { x: number; y: number };
   onZoom: (zoom: number, pan?: { x: number; y: number }) => void;
   onResetZoom: () => void;
+  /** Drawn exactly over the bitmap (text selection layer), never over the empty viewport. */
+  overlay?: ReactNode;
 }
 
 /** Real pdf.js page render with two-finger pinch, drag panning and double-tap zoom. */
-function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onResetZoom }: ReaderPageAreaProps) {
+function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onResetZoom, overlay }: ReaderPageAreaProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
@@ -912,6 +1164,50 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
   // revoke the URL a live <img> is still pointing at (that is what produced `<img alt="Page 118">`).
   const page = useBlobImage(loadPage, [loadPage]);
   const { src, pending, failed } = page;
+
+  // The overlay must sit on the bitmap, not on the letterboxed container: measure the rendered
+  // <img> box (transform included) and reuse it, so selection geometry lines up even when zoomed.
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+
+  const measure = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) {
+      setFrame(null);
+      return;
+    }
+    const containerBox = container.getBoundingClientRect();
+    const image = imageRef.current;
+    const imageBox = image?.getBoundingClientRect();
+    if (imageBox && imageBox.width >= 8 && imageBox.height >= 8) {
+      setFrame({
+        left: imageBox.left - containerBox.left,
+        top: imageBox.top - containerBox.top,
+        width: imageBox.width,
+        height: imageBox.height,
+      });
+      return;
+    }
+    // No bitmap (still rendering, or the page failed): fall back to the page viewport. Text is
+    // still selectable there, which is exactly when a note is the only thing a reader can do.
+    if (containerBox.width >= 8 && containerBox.height >= 8) {
+      setFrame({ left: 0, top: 0, width: containerBox.width, height: containerBox.height });
+      return;
+    }
+    setFrame(null);
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, src, zoom, pan.x, pan.y, Boolean(overlay)]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measure]);
 
   const distance = () => {
     const values = [...pointers.current.values()];
@@ -996,6 +1292,7 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
         </div>
       ) : src ? (
         <motion.img
+          ref={imageRef}
           key={`${pageIndex}-${src.slice(-16)}`}
           src={src}
           alt={`Page ${pageIndex + 1}`}
@@ -1016,6 +1313,15 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
       ) : (
         <Skeleton className="h-full w-[70%] max-w-[280px] rounded-xl" testId="reader-page-skeleton" />
       )}
+      {overlay && frame ? (
+        <div
+          className="absolute"
+          style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+          data-testid="reader-page-overlay"
+        >
+          {overlay}
+        </div>
+      ) : null}
       <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/45 px-2.5 py-1 text-[9.5px] font-medium text-white/80 backdrop-blur">
         {pending && src ? `Rendering page ${pageIndex + 1}…` : 'Pinch or double-tap to zoom'}
       </span>

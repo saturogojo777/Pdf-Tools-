@@ -4,6 +4,7 @@
  * offline engine stays dependency-light and testable.
  */
 import { LruCache } from '@/lib/lru';
+import { toTextBoxes, type TextBox } from './textBoxes';
 import type { ByteArray, PageRasterizer, RasterOptions, RasterPage } from './types';
 
 type PdfjsModule = typeof import('pdfjs-dist');
@@ -476,6 +477,26 @@ export async function getPageTextString(bytes: ByteArray, pageIndex: number): Pr
       .join(' ')
       .replace(/\s+/g, ' ')
       .trim();
+  } finally {
+    page.cleanup();
+  }
+}
+
+/**
+ * Positioned text boxes for one page, normalised 0..1 for the reader's selection layer.
+ *
+ * Reads the pdf.js viewport first so rotated pages map correctly, and cleans the page up afterwards
+ * so a 300-page document does not accumulate parsed operator lists.
+ */
+export async function getPageTextBoxes(bytes: ByteArray, pageIndex: number): Promise<TextBox[]> {
+  const doc = await getDocumentProxy(bytes);
+  const page = await doc.getPage(pageIndex + 1);
+  try {
+    const viewport = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    // pdf.js text items carry the fields the pure mapper needs; the cast keeps pdf.js types out.
+    const items = content.items as unknown as Parameters<typeof toTextBoxes>[0];
+    return toTextBoxes(items, { width: viewport.width, height: viewport.height, transform: viewport.transform as unknown as number[] });
   } finally {
     page.cleanup();
   }

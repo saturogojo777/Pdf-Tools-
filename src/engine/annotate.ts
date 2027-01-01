@@ -16,7 +16,7 @@ import type { ByteArray, ProgressReport, ToolOutput } from './types';
  * pointer events produce; conversion to PDF user space happens here, once.
  */
 
-export type AnnotationTool = 'highlight' | 'ink';
+export type AnnotationTool = 'highlight' | 'ink' | 'note';
 
 export interface NormalisedPoint {
   x: number;
@@ -41,7 +41,28 @@ export interface InkAnnotation {
   width?: number;
 }
 
-export type Annotation = HighlightAnnotation | InkAnnotation;
+/**
+ * A comment pinned to a selection.
+ *
+ * Written as a standard `/Text` annotation (the sticky note every PDF viewer knows) and, when the
+ * selection geometry is known, an accompanying `/Highlight` so the quoted text is visibly marked.
+ * Text notes are annotations by nature: even `flatten` keeps them as annots and bakes only the
+ * highlight, which the result notes say plainly.
+ */
+export interface NoteAnnotation {
+  kind: 'note';
+  pageIndex: number;
+  /** Normalised rect of the selected text. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The words the note is attached to. */
+  quote: string;
+  text: string;
+}
+
+export type Annotation = HighlightAnnotation | InkAnnotation | NoteAnnotation;
 
 export interface ApplyAnnotationsOptions {
   mode: 'annotations' | 'flatten';
@@ -108,6 +129,7 @@ export async function applyAnnotations(
   if (byPage.size === 0) throw new PdfToolError('INVALID_RANGE', 'Those pages do not exist in this document');
 
   let drawn = 0;
+  let notes = 0;
   const total = annotations.length;
   let done = 0;
 
@@ -139,6 +161,29 @@ export async function applyAnnotations(
         } else {
           addHighlightAnnotation(doc, page, { ...rect, color, opacity, author });
         }
+        drawn += 1;
+        continue;
+      }
+
+      if (annotation.kind === 'note') {
+        const body = annotation.text.trim();
+        if (body.length === 0) continue;
+        const rect = toPdfRect(pageWidth, pageHeight, annotation);
+        const color = options.color ?? DEFAULT_MARKUP_COLOR;
+        if (rect.width >= 1 && rect.height >= 1) {
+          if (options.mode === 'flatten') {
+            page.drawRectangle({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, color: rgb(color.r, color.g, color.b), opacity });
+          } else {
+            addHighlightAnnotation(doc, page, { ...rect, color, opacity, author });
+          }
+        }
+        addNoteAnnotation(doc, page, {
+          rect: rect.width >= 1 && rect.height >= 1 ? rect : { x: rect.x, y: rect.y, width: 18, height: 18 },
+          text: body,
+          quote: annotation.quote,
+          author,
+        });
+        notes += 1;
         drawn += 1;
         continue;
       }
@@ -179,13 +224,18 @@ export async function applyAnnotations(
     size: out.byteLength,
     pageCount: doc.getPageCount(),
     notes: [
-      `${drawn} mark${drawn === 1 ? '' : 's'} on ${byPage.size} page${byPage.size === 1 ? '' : 's'}`,
+      notes > 0
+        ? `${drawn} mark${drawn === 1 ? '' : 's'} on ${byPage.size} page${byPage.size === 1 ? '' : 's'} (${notes} text note${notes === 1 ? '' : 's'})`
+        : `${drawn} mark${drawn === 1 ? '' : 's'} on ${byPage.size} page${byPage.size === 1 ? '' : 's'}`,
       options.mode === 'flatten'
-        ? 'Baked into the page — visible in every viewer and print'
+        ? notes > 0
+          ? 'Highlights baked into the page; notes stay editable comments'
+          : 'Baked into the page — visible in every viewer and print'
         : 'Standard PDF annotations — editable in Adobe, Xodo and Preview',
     ],
     metrics: {
       marks: drawn,
+      notes,
       pages: byPage.size,
       mode: options.mode,
       beforeSize: bytes.byteLength,
@@ -233,6 +283,37 @@ function addHighlightAnnotation(
     F: PDFNumber.of(4),
     T: PDFString.of(rect.author),
     Contents: PDFString.of('Highlight'),
+  });
+
+  attachAnnotation(doc, page, annotation);
+}
+
+/**
+ * Standard `/Text` annotation — the sticky note every PDF viewer renders as a comment icon with a
+ * popup. `Contents` carries the user's words, `RC` the same text so popup-capable viewers show it
+ * formatted, and `T` the author. No appearance stream is written: viewers draw `/Text` themselves.
+ */
+function addNoteAnnotation(
+  doc: Awaited<ReturnType<typeof loadPdf>>,
+  page: ReturnType<Awaited<ReturnType<typeof loadPdf>>['getPages']>[number],
+  note: { rect: { x: number; y: number; width: number; height: number }; text: string; quote: string; author: string },
+): void {
+  const context = doc.context;
+  const size = Math.min(Math.max(note.rect.height, 14), 22);
+  const iconX = Number((note.rect.x + note.rect.width).toFixed(3));
+  const iconY = Number((note.rect.y + note.rect.height).toFixed(3));
+  const annotation = context.obj({
+    Type: 'Annot',
+    Subtype: 'Text',
+    Rect: [iconX, iconY, Number((iconX + size).toFixed(3)), Number((iconY + size).toFixed(3))].map((value) =>
+      PDFNumber.of(value),
+    ),
+    Contents: PDFString.of(`${note.quote ? `“${note.quote}” — ` : ''}${note.text}`),
+    T: PDFString.of(note.author),
+    Name: 'Comment',
+    Open: false,
+    F: PDFNumber.of(4),
+    C: [1, 0.84, 0.16].map((value) => PDFNumber.of(value)),
   });
 
   attachAnnotation(doc, page, annotation);

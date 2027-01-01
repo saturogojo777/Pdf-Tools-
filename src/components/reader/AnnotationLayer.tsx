@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Annotation, AnnotationTool } from '@/engine/annotate';
+import type { Annotation, AnnotationTool, HighlightAnnotation, InkAnnotation } from '@/engine/annotate';
 
 /**
  * Markup overlay for one page.
@@ -21,7 +21,8 @@ export interface AnnotationLayerProps {
 const MIN_SIZE = 0.004;
 
 export function AnnotationLayer({ pageIndex, annotations, tool, active, onAdd }: AnnotationLayerProps) {
-  const [draft, setDraft] = useState<Annotation | null>(null);
+  // This layer only ever draws shapes; text notes come from the selection layer.
+  const [draft, setDraft] = useState<HighlightAnnotation | InkAnnotation | null>(null);
   const drawing = useRef(false);
   const surface = useRef<HTMLDivElement | null>(null);
 
@@ -37,7 +38,8 @@ export function AnnotationLayer({ pageIndex, annotations, tool, active, onAdd }:
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!active) return;
+    // Text notes are produced by the selection layer, never by a freehand drag.
+    if (!active || tool === 'note') return;
     const box = surface.current?.getBoundingClientRect();
     if (!box || box.width < 8 || box.height < 8) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -90,7 +92,7 @@ export function AnnotationLayer({ pageIndex, annotations, tool, active, onAdd }:
       style={{ touchAction: active ? 'none' : undefined }}
     >
       {shown.map((annotation, index) =>
-        annotation.kind === 'highlight' ? (
+        annotation.kind === 'note' ? null : annotation.kind === 'highlight' ? (
           <div
             key={`h-${index}`}
             data-testid={`annotate-mark-${pageIndex}-${index}`}

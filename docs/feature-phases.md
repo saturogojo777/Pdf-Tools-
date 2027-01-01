@@ -189,6 +189,22 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 10 — B3: drag selection + text notes (M) — **DONE in 1.8.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Geometry | `src/engine/textBoxes.ts` | pdf.js text runs → normalised boxes (viewport matrix), `selectBetween` in reading order, `unionRect`, `boxAt` snapping — pure and unit-tested |
+| Extraction | `getPageTextBoxes` in `src/engine/render.ts` | One page at a time, viewport-aware, `page.cleanup()` afterwards |
+| Selection UI | `src/components/reader/TextSelectionLayer.tsx` | Pointer drag snaps to runs, draws the selection, renders 48 dp note pins |
+| Note model | `NoteAnnotation` in `src/engine/annotate.ts` | `/Text` annotation with the quote + body, plus `/Highlight` on the selection; flatten bakes the highlight and keeps the comment |
+| Reader | `src/screens/ReaderScreen.tsx` | Third "Note" tool in the markup bar, composer sheet with the quote, pin viewer with delete, unsaved-work warning, continuous scroll released automatically |
+
+Design options: **A (shipped)** explicit Note tool in the markup bar; **B** long-press selection with a
+floating toolbar. B stays on the table if the extra tap in A proves annoying on device.
+
+Verification: `text-boxes.test.ts` (11 tests) and `reader-notes.test.tsx` (4 tests); the a11y gate
+rejected the first 16 px pin, which is why the pin is a 48 dp target with a 16 px dot inside.
+
 ### Phase 9 — B9: downsample embedded images (L) — **DONE in 1.7.0**
 
 The "proper" compressor: shrink the bitmaps a scan is made of instead of re-rendering 347 pages.

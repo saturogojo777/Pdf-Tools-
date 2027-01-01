@@ -55,7 +55,7 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.7.0 shipped everything above the line, plus B9.** (1.6.2 was the device-fix release for
+**1.1.3 → 1.8.0 shipped everything above the line, plus B9 and B3.** (1.6.2 was the device-fix release for
 the four defects the 1.6.1 APK showed on a 347-page scan; 1.7.0 shipped B9 — lossless page images are
 now decoded and re-encoded, so "keep text" can shrink a scan without touching a glyph.) All seven
 planned phases are done: storage
@@ -63,8 +63,9 @@ honesty (1.1.3), performance core (1.2.0), reader v2 (1.3.0), markup + honest si
 forms fill-only (1.5.0), offline OCR (1.6.0) and the quality gate (1.6.1). What is left is the
 backlog below, in the order that buys the most for the effort:
 
-1. **B3 — drag selection and text notes (M).** We already build a text layer for search and copy;
-   selecting a range with a drag and attaching a note is the missing half of markup.
+1. ~~**B3 — drag selection and text notes (M).**~~ **Shipped in 1.8.0:** pdf.js text runs are mapped
+   into selectable boxes, a drag selects in reading order, and a note becomes a standard `/Text`
+   annotation plus a `/Highlight` (pins, delete, honest flatten wording, unsaved-work warning).
 2. **B10 — persisted recent thumbnails everywhere (S).** `thumbStore` and the last-page memory exist;
    wiring them into every grid is a small, visible speed-up.
 3. **B2 — user bookmarks (M).** The outline/TOC shipped in 1.3.0; personal bookmarks are the other

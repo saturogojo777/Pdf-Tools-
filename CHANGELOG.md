@@ -4,6 +4,41 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.8.0 — 2027-01-01 (`versionCode 16`)
+
+Backlog **B3** — drag selection and text notes: the other half of markup. Until now the reader could
+highlight a rectangle and draw with a finger, but it could not attach a thought to the words that
+caused it.
+
+- **Drag to select real page text.** `src/engine/textBoxes.ts` maps pdf.js text runs into normalised
+  page boxes (viewport matrix included, so zoom and rotation stay correct) and `selectBetween` slices
+  them in reading order whichever way the drag goes. `TextSelectionLayer` snaps the pointer to the
+  nearest run, so a thumb drag selects whole runs instead of fighting for a character.
+- **Notes are standard PDF comments.** A note is written as a `/Text` annotation (the sticky note
+  Adobe, Xodo and Preview all render as a popup) with the quoted words in `Contents`, plus a
+  `/Highlight` over the exact selection. In `flatten` mode the highlight is baked into the page and
+  the comment stays editable — the result notes say exactly that ("Highlights baked into the page;
+  notes stay editable comments").
+- **Note pins on the page.** Saved notes get a 48 dp pin at the start of their selection; tapping one
+  shows the quote and the note with a delete action.
+- **Note mode is one page at a time.** Arming it leaves continuous scroll (with a toast explaining
+  why) because a note is attached to page text. Pages without a text layer say so — "This page has
+  no selectable text — it is probably a scan. Use Highlight instead." — instead of doing nothing.
+- **Unsaved work is called out.** Closing markup mode with marks in memory says how many are unsaved
+  and that they stay on this screen until "Save markup" is used.
+
+Design options for the screen (user delegated the choice, so the recommended one shipped):
+**A (shipped)** a third "Note" tool in the existing markup bar — explicit, one drag, one sheet;
+**B** long-press selection like a native reader with a floating toolbar. B feels lighter for
+highlighting but has no natural place for "type a note", and long-press over a pinch-zoom page is a
+gesture collision we would have to fight.
+
+Verification: `tsc` clean, **370 tests / 47 files** green, including `text-boxes.test.ts` (transform
+math, reading-order selection both directions, clamping, nearest-run snapping, `/Text` + `/Highlight`
+written and reopened from the output PDF, flatten wording, empty-note refusal) and
+`reader-notes.test.tsx` (drag across two runs → sheet with the joined quote → save → pin → open →
+delete, empty note blocked, continuous scroll released when the tool is armed).
+
 ## 1.7.0 — 2027-01-01 (`versionCode 15`)
 
 Backlog **B9** — downsample embedded images instead of re-rasterising pages, so "Keep text"
