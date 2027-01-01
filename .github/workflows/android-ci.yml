@@ -66,6 +66,11 @@ jobs:
           done
           echo "sampled utilities present in the bundle"
 
+      # Phase 7 quality gate: sizes are asserted, not commented. Fails the job when the main chunk,
+      # the OCR runtime or the whole dist crosses its ceiling.
+      - name: Bundle + asset budgets
+        run: node scripts/check-budgets.mjs
+
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
@@ -139,6 +144,9 @@ jobs:
             }, null, 2) + "\n");
           '
           cat artifacts/metadata.json
+
+      - name: APK size budgets
+        run: node scripts/check-budgets.mjs --release artifacts/pageforge-release.apk --debug artifacts/pageforge-debug.apk
 
       - name: APK anatomy report
         run: |

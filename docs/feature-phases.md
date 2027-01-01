@@ -189,7 +189,7 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
-### Phase 7 — Quality gate (M · ~1–2 days)
+### Phase 7 — Quality gate (M · ~1–2 days) — **DONE in 1.6.1**
 
 - e2e matrix: every route, every tool happy path, plus the 239-page stress case on the emulator.
 - Perf budgets asserted (first paint, screen switch, compress responsiveness).
@@ -197,6 +197,24 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 - Docs: README feature table, notices file for Apache-2.0 deps, final report.
 
 **Acceptance**: CI green on both jobs, budgets asserted in a test (not a comment), notices complete.
+
+**Shipped in 1.6.1 — what the gate actually asserts**
+
+| Gate | Where it lives | What fails the build |
+|------|----------------|----------------------|
+| Every published route renders | `src/__tests__/route-matrix.test.tsx` (23 tests) | a registry entry with no route in `App.tsx`, a screen that hits the error boundary, a duplicate route or title |
+| UI + engine budgets | `src/__tests__/budgets.test.tsx` (9 tests) | first paint > 1.5 s, screen switch > 600 ms, tool open > 1.2 s, 50-page merge > 5 s, 239-page split > 8 s, 5000-item layout > 400 ms, 10-page OCR > 4 s; also a static guard that `ocr.ts` keeps tesseract behind a dynamic import and the registry imports no engine |
+| Bundle/APK sizes | `scripts/check-budgets.mjs` (CI step, twice: after build and after the APKs) | main chunk > 1.6 MB raw / 600 kB gzip, all JS > 1.3 MB gzip, dist > 24 MB, OCR runtime > 14 MB or missing a file, release APK > 20 MB, debug APK > 26 MB |
+| 48 dp targets | `src/__tests__/a11y.test.tsx` (28 tests) | any `<button>` whose own `h-*`/`w-*` is below 48 px, or a shared Button/IconButton size under 48 px |
+| Accessible names | same file, all 21 routes | a control with no aria-label, aria-labelledby or readable text |
+| Licence notices | `src/__tests__/notices.test.ts` (5 tests) | a dependency missing from `docs/notices.md`, a row that disagrees with the installed licence, missing OCR asset rows |
+| On-device routes | `e2e/route-sweep.mjs` (CI emulator job) | any of the 21 routes rendering the 404 screen or an empty body inside the WebView |
+
+**Still manual, on purpose:** the 239-page stress case is asserted at engine level (node) and by the
+split budget, but not driven through the emulator UI — pushing a 239-page scan into the WebView and
+paging through it needs a tap-driven flow that Maestro cannot do reliably in this WebView, and a
+flaky blocking test is worse than an honest gap. The same applies to the first real OCR run inside
+the WebView (see Phase 6): both are listed in the release notes rather than pretended green.
 
 ---
 

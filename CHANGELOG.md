@@ -4,6 +4,40 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.6.1 — 2027-01-01 (`versionCode 13`)
+
+Phase 7 of [`docs/feature-phases.md`](docs/feature-phases.md): the quality gate. No new tool — this
+release makes the promises testable.
+
+- **Route matrix test.** Every route the app publishes is rendered in a test (all 17 tools, the four
+  tabs, the reader) and the 404 screen is proven for routes nobody published. A registry entry
+  without a matching route in `App.tsx` now fails CI instead of waiting for someone to tap it.
+- **Performance budgets asserted, not commented.** `src/__tests__/budgets.test.tsx` holds ceilings
+  for first paint (1500 ms), screen switch (600 ms), heaviest tool open (1200 ms), 50-page merge
+  (5 s), 239-page split (8 s), 5000-item text layout (400 ms) and a 10-page OCR run (4 s). Measured
+  here: 93 / 49 / 21 / 36 / 274 / 3 / 7 ms. Two bundle guards keep tesseract out of the main chunk.
+- **Bundle + APK size gate in CI.** `scripts/check-budgets.mjs` fails the job when the main chunk,
+  all JavaScript, the dist folder, the OCR runtime or either APK crosses its ceiling — including a
+  check that the OCR runtime is actually present in `dist/`.
+- **48 dp a11y pass, with a regression test.** Nine sub-48 px controls were fixed (toggle 44→48,
+  reorder handle 44×32→48×48, compare remove 36→48, watermark swatches 36→48, organize
+  rotate/delete 40→48, "Verify" 36→48, saved-signature forget badge 24→48, and the 40 px filter and
+  shortcut chips). A new test parses every `<button>` opening tag and fails on any `h-*`/`w-*` below
+  48 px, so it cannot drift back.
+- **Accessible-name sweep widened** from six routes to all 21, so the OCR, forms and markup screens
+  are covered like the rest.
+- **`docs/notices.md`.** Every runtime dependency, every vendored binary (pdf.js standard fonts,
+  tesseract worker/core/models, the Inter font) and every dev-only tool with its real licence and
+  origin. A test reads the installed `package.json` licences and fails if a dependency is added
+  without a notice, or if a row disagrees with the package.
+- **On-device route sweep.** `e2e/route-sweep.mjs` attaches to the debug WebView over the DevTools
+  protocol and drives all 21 routes on the API 35 emulator, so the device run is a real matrix and
+  not a hand-drawn tab tour.
+
+Verification: `tsc` clean, **328 tests / 43 files** green. 239-page stress case: engine-level
+(`engine-scale.test.tsx` + the 8 s split budget), not yet driven through the emulator UI — see the
+honest note in `docs/feature-phases.md`.
+
 ## 1.6.0 — 2027-01-01 (`versionCode 12`)
 
 Phase 6 of [`docs/feature-phases.md`](docs/feature-phases.md): offline OCR. The 17th tool, and the

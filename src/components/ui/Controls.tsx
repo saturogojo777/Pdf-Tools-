@@ -78,7 +78,7 @@ export function Toggle({ checked, onChange, label, description, testId }: Toggle
         <p className="text-[14px] font-medium leading-5 text-ink">{label}</p>
         {description ? <p className="mt-0.5 text-meta text-muted">{description}</p> : null}
       </div>
-      {/* The 30px track sits inside a 44px hit area so the switch stays thumb-sized. */}
+      {/* The 30px track sits inside a 48px hit area so the switch stays thumb-sized but tappable. */}
       <button
         type="button"
         role="switch"
@@ -86,7 +86,7 @@ export function Toggle({ checked, onChange, label, description, testId }: Toggle
         aria-label={label}
         data-testid={testId}
         onClick={() => onChange(!checked)}
-        className="relative flex h-11 w-[52px] shrink-0 items-center"
+        className="relative flex h-12 w-[56px] shrink-0 items-center"
       >
         <span
           aria-hidden="true"

@@ -287,7 +287,7 @@ export function MarkupTool() {
                       aria-label={`${entry.name} watermark colour`}
                       aria-pressed={colorIndex === index}
                       data-testid={`markup-color-${entry.name.toLowerCase()}`}
-                      className={`h-9 w-9 rounded-xl border-2 transition-transform active:scale-95 ${
+                      className={`h-12 w-12 rounded-xl border-2 transition-transform active:scale-95 ${
                         colorIndex === index
                           ? 'border-white ring-2 ring-accent ring-offset-2 ring-offset-surface'
                           : 'border-transparent'

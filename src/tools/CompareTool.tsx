@@ -136,7 +136,7 @@ export function CompareTool() {
                   onClick={() => selection.remove(file.id)}
                   data-testid={`compare-remove-${index}`}
                   aria-label={`Remove file ${index === 0 ? 'A' : 'B'}`}
-                  className="mt-1 flex h-9 w-9 items-center justify-center rounded-lg text-muted"
+                  className="flex h-12 w-12 items-center justify-center rounded-lg text-muted"
                 >
                   <Icon name="trash" size={14} />
                 </button>

@@ -231,7 +231,7 @@ export function SignTool() {
                         onClick={() => setSaved(forgetSignature(entry.id))}
                         data-testid={`sign-saved-forget-${entry.id}`}
                         aria-label="Forget this saved signature"
-                        className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted"
+                        className="absolute -right-4 -top-4 flex h-12 w-12 items-center justify-center text-muted"
                       >
                         <Icon name="close" size={11} />
                       </button>

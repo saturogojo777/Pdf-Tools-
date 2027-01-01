@@ -229,7 +229,7 @@ export function OrganizeTool() {
                       onClick={() => dispatch({ type: 'rotate', index: sourceIndex })}
                       aria-label={`Rotate page ${sourceIndex + 1} by 90 degrees`}
                       data-testid={`organize-rotate-${position + 1}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted"
+                      className="flex h-12 w-12 items-center justify-center rounded-lg text-muted"
                     >
                       <Icon name="rotate" size={16} />
                     </button>
@@ -239,7 +239,7 @@ export function OrganizeTool() {
                       disabled={state.plan.order.length <= 1}
                       aria-label={`Delete page ${sourceIndex + 1}`}
                       data-testid={`organize-delete-${position + 1}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted disabled:opacity-30"
+                      className="flex h-12 w-12 items-center justify-center rounded-lg text-muted disabled:opacity-30"
                     >
                       <Icon name="trash" size={15} />
                     </button>

@@ -132,6 +132,15 @@ if [ "$MAESTRO_STATUS" -eq 0 ]; then
   mark "tab-check status=$TAB_STATUS"
 fi
 
+# Phase 7 e2e matrix: every published route, driven through the WebView's DevTools protocol.
+# This runs after the tab checks because it leaves the app on the last route it visited.
+ROUTE_STATUS=0
+if [ "$MAESTRO_STATUS" -eq 0 ] && [ "$TAB_STATUS" -eq 0 ]; then
+  mark "route-sweep start"
+  node e2e/route-sweep.mjs 2>&1 | tee artifacts/route-sweep.log || ROUTE_STATUS=$?
+  mark "route-sweep status=$ROUTE_STATUS"
+fi
+
 adb logcat -d > artifacts/logcat.txt 2>/dev/null || true
 adb shell uiautomator dump /sdcard/pageforge-ui.xml > /dev/null 2>&1 || true
 adb pull /sdcard/pageforge-ui.xml artifacts/ui.xml > /dev/null 2>&1 || true
@@ -145,7 +154,7 @@ if [ -n "$HIER" ]; then
 fi
 ls -la artifacts artifacts/screenshots >> "$STEPS" 2>&1
 
-echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS tabcheck=$TAB_STATUS"
+echo "install=$INSTALL_STATUS maestro=$MAESTRO_STATUS tabcheck=$TAB_STATUS routes=$ROUTE_STATUS"
 if [ "$INSTALL_STATUS" -ne 0 ]; then
   echo "::error title=APK install failed::$(tail -6 artifacts/install.log | tr '\n' '|' | cut -c1-900)"
 fi
@@ -155,7 +164,10 @@ fi
 if [ "$TAB_STATUS" -ne 0 ]; then
   echo "::error title=Tab check failed::$(grep 'tab-check:' artifacts/tab-check.log 2>/dev/null | tail -4 | tr '\n' '|' | cut -c1-900)"
 fi
-if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ] || [ "$TAB_STATUS" -ne 0 ]; then
+if [ "$ROUTE_STATUS" -ne 0 ]; then
+  echo "::error title=Route sweep failed::$(grep 'route-sweep: FAIL\|route-sweep:' artifacts/route-sweep.log 2>/dev/null | tail -6 | tr '\n' '|' | cut -c1-900)"
+fi
+if [ "$INSTALL_STATUS" -ne 0 ] || [ "$MAESTRO_STATUS" -ne 0 ] || [ "$TAB_STATUS" -ne 0 ] || [ "$ROUTE_STATUS" -ne 0 ]; then
   exit 1
 fi
 exit 0

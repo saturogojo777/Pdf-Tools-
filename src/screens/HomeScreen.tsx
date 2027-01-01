@@ -144,7 +144,7 @@ export function HomeScreen() {
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
                 data-testid="home-search-clear"
-                className="flex h-12 w-9 shrink-0 items-center justify-center rounded-full text-muted"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted"
               >
                 <Icon name="close" size={15} />
               </button>
@@ -159,7 +159,7 @@ export function HomeScreen() {
               type="button"
               onClick={() => navigate('/tools')}
               data-testid="home-chip-all"
-              className="flex min-h-[40px] shrink-0 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-semibold text-white"
+              className="flex min-h-[48px] shrink-0 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-semibold text-white"
             >
               All {TOOLS.length}
             </button>
@@ -169,7 +169,7 @@ export function HomeScreen() {
                 type="button"
                 onClick={() => navigate(tool.route)}
                 data-testid={`home-chip-${tool.id}`}
-                className="flex min-h-[40px] shrink-0 items-center rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-medium text-muted"
+                className="flex min-h-[48px] shrink-0 items-center rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-medium text-muted"
               >
                 {tool.short}
               </button>
@@ -284,7 +284,7 @@ export function HomeScreen() {
                       )
                     }
                     data-testid="home-resume-open"
-                    className="flex min-h-[40px] shrink-0 items-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-white"
+                    className="flex min-h-[48px] shrink-0 items-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-white"
                   >
                     {lastProgress && lastProgress.page > 1 ? 'Resume' : 'Open'}
                   </button>

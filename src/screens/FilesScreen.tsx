@@ -156,7 +156,7 @@ export function FilesScreen() {
               onClick={() => setQuery('')}
               aria-label="Clear file search"
               data-testid="files-search-clear"
-              className="flex h-12 w-9 shrink-0 items-center justify-center rounded-full text-muted"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted"
             >
               <Icon name="close" size={15} />
             </button>
@@ -205,7 +205,7 @@ export function FilesScreen() {
                   aria-selected={active}
                   onClick={() => setFilter(option.value)}
                   data-testid={`files-filter-${option.value}`}
-                  className={`flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
+                  className={`flex min-h-[48px] shrink-0 items-center rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
                     active ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted'
                   }`}
                 >
@@ -219,7 +219,7 @@ export function FilesScreen() {
             onClick={() => setSort(NEXT_SORT[sort])}
             aria-label={`Sort files by ${SORT_LABEL[sort].toLowerCase()} — tap to change`}
             data-testid="files-sort"
-            className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold text-muted"
+            className="flex min-h-[48px] shrink-0 items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold text-muted"
           >
             {SORT_LABEL[sort]}
             <Icon name="chevron-right" size={13} className="rotate-90" />
