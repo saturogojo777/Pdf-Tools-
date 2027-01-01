@@ -46,6 +46,16 @@ jobs:
           mkdir -p artifacts
           npx vitest run --reporter=default --reporter=junit --outputFile.junit=artifacts/junit-web.xml
 
+      # A red test used to be undebuggable here: GitHub's log archive is not always
+      # downloadable, so the failing test name was lost. Keep the junit file instead.
+      - name: Upload junit report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-web
+          path: artifacts/junit-web.xml
+          if-no-files-found: warn
+
       - name: Build web bundle
         run: npm run build
 
