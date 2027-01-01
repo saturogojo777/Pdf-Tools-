@@ -189,6 +189,21 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 8 — Device fixes (S · done in 1.6.2)
+
+The 1.6.1 APK was tested on a real phone with a 347-page, 139 MB scan. Four defects showed up that
+no jsdom test and no route sweep could catch, so 1.6.2 is a fix release before the next backlog item:
+
+| Defect on device | Cause | Fix |
+|---|---|---|
+| Page 118 rendered as `<img alt="Page 118">`, rail thumbnails 115–121 blank | the effect revoked the `blob:` URL the `<img>` was still displaying | `useBlobImage` revokes a superseded URL only after the replacement decodes; a decode error clears it and shows a retry card |
+| Compress "Keep text" 139 MB → 139 MB shown as green "−0 %" | sub-0.5 % savings rounded to 0 and kept the success tone | "No real gain" is neutral, 1–10 % keeps a decimal, keep-text adds the Rasterise advice + a one-tap switch |
+| "This screen stopped · Minified React error #310" with no component named | a production build only ships the error code; the boundary logged the stack to logcat only | the boundary and `createRoot` record message + component stack on device, the card can show and copy them, and the reader's page view has its own boundary |
+| Header title truncated to "p…", details-sheet Close cut off by the gesture bar, duplicated progress sentence | one-line truncated header next to five actions; Close inside the scrolling sheet body; footer bar repeating the panel label | two-line title, Close pinned in the sheet footer, footer bar mirrors only the fraction |
+
+Honest gap: the hooks-order crash itself was not reproducible off-device, so the release makes it
+diagnosable and confines it to the page view instead of asserting a root cause.
+
 ### Phase 7 — Quality gate (M · ~1–2 days) — **DONE in 1.6.1**
 
 - e2e matrix: every route, every tool happy path, plus the 239-page stress case on the emulator.

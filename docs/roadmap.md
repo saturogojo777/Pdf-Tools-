@@ -55,7 +55,7 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.6.1 shipped everything above the line.** All seven planned phases are done: storage
+**1.1.3 → 1.6.2 shipped everything above the line.** (1.6.2 is the device-fix release for the four defects the 1.6.1 APK showed on a 347-page scan.) All seven planned phases are done: storage
 honesty (1.1.3), performance core (1.2.0), reader v2 (1.3.0), markup + honest signature label (1.4.0),
 forms fill-only (1.5.0), offline OCR (1.6.0) and the quality gate (1.6.1). What is left is the
 backlog below, in the order that buys the most for the effort:

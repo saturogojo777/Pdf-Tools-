@@ -28,6 +28,13 @@ export function CompressTool() {
   const actions = useResultActions();
   const [sheetOpen, setSheetOpen] = useState(false);
   const running = tool.status === 'running';
+  // Keep-text cannot help every file. When it saves under 1 %, the result sheet offers the mode
+  // that actually shrinks a scan instead of leaving the user with a green "−0 %".
+  const keepTextTinyGain =
+    mode === 'keep-text' &&
+    !!tool.result &&
+    tool.result.beforeSize > 0 &&
+    (tool.result.beforeSize - tool.result.size) / tool.result.beforeSize < 0.01;
 
   const run = async () => {
     if (!file) return;
@@ -130,7 +137,7 @@ export function CompressTool() {
             />
             <p className="mt-2 text-[10.5px] leading-[15px] text-muted">
               {mode === 'keep-text'
-                ? 'Photos inside the PDF are re-encoded at a smaller size. Text, links and vectors are copied unchanged, so the file stays searchable.'
+                ? 'Photos inside the PDF are re-encoded smaller and everything else is copied as it is, so the text stays searchable. Scans whose pages are masks or CMYK photos can barely shrink here — Rasterise is the honest choice for those.'
                 : 'Every page becomes a JPEG at the level below. Smallest files, but the text stops being selectable.'}
             </p>
           </div>
@@ -282,7 +289,29 @@ export function CompressTool() {
         }}
         onPreview={tool.result ? () => void actions.preview(tool.result as CompressResult) : undefined}
         saveLabel="Save compressed PDF"
-      />
+      >
+        {keepTextTinyGain ? (
+          <div className="mt-3 rounded-2xl border border-accent/30 bg-accent-soft p-3">
+            <p className="text-[11.5px] leading-[16px] text-accentink">
+              This file barely moved because its page images are not photos keep-text can decode. Rasterise pages
+              rebuilds every page and usually cuts a scan by more than half.
+            </p>
+            <div className="mt-2">
+              <Button
+                label="Switch to Rasterise pages"
+                icon="compress"
+                size="md"
+                fullWidth
+                testId="compress-try-rasterise"
+                onClick={() => {
+                  setSheetOpen(false);
+                  setMode('rasterise');
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </ResultSheet>
     </ToolScreen>
   );
 }

@@ -4,6 +4,43 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.6.2 — 2027-01-01 (`versionCode 14`)
+
+Device round on the 1.6.1 build (347-page, 139 MB scan): the reader could show a page as a broken
+`<img alt="Page 118">`, compression bragged "−0 %", and a React hooks error replaced the whole
+screen with a card that named no component. This release is those four fixes and nothing else.
+
+- **Page bitmaps survive a page flip.** A page `<img>` and the `blob:` URL it points at were tied to
+  the same effect, so flipping pages revoked the URL the image still displayed and Chromium repainted
+  it as a broken image with the alt text. `src/hooks/useBlobImage.ts` now releases a superseded URL
+  only after its replacement has decoded (and everything on unmount), clears the URL on a decode
+  error instead of leaving alt text, and retries the page once at a safer render scale before it
+  reports failure. A failed page is a card with "Try this page again", never a broken icon.
+- **Compression stops claiming a win it did not make.** A 0.4 % saving printed "−0 %" in success
+  green; anything under half a percent now reads "No real gain" in neutral grey, and 1–10 % keeps one
+  decimal ("−1.4%") instead of rounding to a whole number. Keep-text runs that save under 1 % add a
+  note naming the mode that does work for scans, and the result sheet offers **Switch to Rasterise
+  pages** (device case: 139 MB → 139 MB keep-text vs 139 MB → 30.0 MB rasterised).
+- **Crash card names the component.** A release build can only say "Minified React error #310". The
+  boundary now records the message plus React's component stack on the device
+  (`src/lib/crashLog.ts`, last three crashes) and the card has "Show crash details" / "Copy crash
+  details". `createRoot` also records errors that never reach a boundary. The reader's page view sits
+  in its own `InlineBoundary`, so a failure there costs the page, not the document.
+- **Root screen switch no longer uses `AnimatePresence mode="wait"`.** That mode is known to keep a
+  stale child mounted when the key changes near the end of an exit animation
+  (motiondivision/motion#3803, reproduced on Android WebView by the 12.43 line this app ships). The
+  screen now swaps immediately with an entrance animation only.
+- **Layout nits from the same screenshots.** The header title wraps to two lines instead of truncating
+  to "p…" beside five actions; the reader's details sheet pins Close to the sheet footer so it is not
+  cut off by the gesture bar; the pinned progress bar mirrors only the fraction, because the status
+  sentence is already in the progress panel right above it.
+
+Verification: `tsc` clean, **337 tests / 44 files** green, including a new
+`device-regressions.test.tsx` (URL-revocation order, failed-page card, "no real gain" wording,
+keep-text guidance note, scoped crash guard, rapid route switching). Honest gap: the #310 crash was
+not reproduced off-device, so this release makes it diagnosable and scopes the damage rather than
+claiming a root cause it does not have.
+
 ## 1.6.1 — 2027-01-01 (`versionCode 13`)
 
 Phase 7 of [`docs/feature-phases.md`](docs/feature-phases.md): the quality gate. No new tool — this

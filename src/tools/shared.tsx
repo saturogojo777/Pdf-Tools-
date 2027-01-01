@@ -148,7 +148,11 @@ export function ToolFooter({
 }) {
   return (
     <div className="space-y-2">
-      {running ? <ProgressBar value={progress} label={label || 'Working locally…'} testId="footer-progress" /> : null}
+      {/* The engine's status text already lives in RunningPanel; the pinned bar only mirrors the
+          fraction, so the same sentence is never printed twice on one screen. */}
+      {running ? (
+        <ProgressBar value={progress} label={label || 'Working locally…'} showLabel={false} testId="footer-progress" />
+      ) : null}
       {children}
       {hint ? <p className="text-center text-[10.5px] leading-[14px] text-muted">{hint}</p> : null}
     </div>

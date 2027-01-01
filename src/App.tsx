@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { screenVariants } from '@/lib/motion';
 import { RouterProvider, useRouter } from '@/state/router';
 import { ThemeProvider } from '@/state/theme';
@@ -102,21 +102,28 @@ function Shell() {
 
   return (
     <AppShell showNav={showNav}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={path}
-          variants={screenVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          className="min-h-full"
-          data-testid={`screen-${path === '/' ? 'home' : path.replace(/^\//, '').replace(/\//g, '-')}`}
-        >
-          <ErrorBoundary onHome={() => navigate('/files')}>
-            <ScreenRouter />
-          </ErrorBoundary>
-        </motion.div>
-      </AnimatePresence>
+      {/*
+        One keyed element, enter-only.
+
+        The previous root used <AnimatePresence mode="wait">. Framer Motion's wait mode is known to
+        keep a stale child mounted when the key changes near the end of an exit animation
+        (motiondivision/motion#3803, reproduced on Android WebView with the 12.43 line this app
+        ships), so a screen could survive after navigation and keep its own state alive. Navigation
+        now swaps the subtree immediately and only the entrance is animated — the exit animation was
+        120 ms of polish and never worth a stuck screen.
+      */}
+      <motion.div
+        key={path}
+        variants={screenVariants}
+        initial="initial"
+        animate="animate"
+        className="min-h-full"
+        data-testid={`screen-${path === '/' ? 'home' : path.replace(/^\//, '').replace(/\//g, '-')}`}
+      >
+        <ErrorBoundary onHome={() => navigate('/files')}>
+          <ScreenRouter />
+        </ErrorBoundary>
+      </motion.div>
     </AppShell>
   );
 }

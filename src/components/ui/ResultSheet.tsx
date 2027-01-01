@@ -46,6 +46,14 @@ export function ResultSheet({
 
   const savedBytes = beforeSize && result ? beforeSize - result.size : 0;
   const savedPercent = beforeSize && beforeSize > 0 ? (savedBytes / beforeSize) * 100 : 0;
+  // A 0.4 % saving rounds to "−0 %" — printing that in success green claims a win the file does
+  // not have. Anything under half a percent is reported as a neutral "No real gain".
+  const realGain = savedBytes > 0 && savedPercent >= 0.5;
+  const savedLabel = realGain
+    ? `−${formatPercent(savedPercent, savedPercent < 10 ? 1 : 0)}`
+    : savedBytes > 0
+      ? 'No real gain'
+      : 'No change';
 
   const run = async (kind: 'save' | 'share', action: () => Promise<void>) => {
     setBusy(kind);
@@ -135,8 +143,8 @@ export function ResultSheet({
             {beforeSize ? (
               <Stat
                 label="Saved"
-                value={savedBytes > 0 ? `−${formatPercent(savedPercent, 0)}` : 'No change'}
-                tone={savedBytes > 0 ? 'success' : 'muted'}
+                value={savedLabel}
+                tone={realGain ? 'success' : 'muted'}
                 testId="result-saved"
               />
             ) : (
@@ -153,7 +161,7 @@ export function ResultSheet({
               →
             </span>
             <span className="h-px flex-1 bg-line" aria-hidden="true" />
-            <span className={`tnum text-meta font-semibold ${savedBytes > 0 ? 'text-success' : 'text-ink'}`}>
+            <span className={`tnum text-meta font-semibold ${realGain ? 'text-success' : 'text-ink'}`}>
               {formatBytes(result.size)}
             </span>
           </div>

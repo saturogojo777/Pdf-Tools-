@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { renderPageThumbnailUrl } from '@/engine/render';
 import { enqueueRender } from '@/lib/renderQueue';
 import { Icon } from './Icon';
 import { Skeleton } from './Controls';
+import { useBlobImage } from '@/hooks/useBlobImage';
 
 interface PageThumbProps {
   bytes: Uint8Array | null;
@@ -40,8 +41,6 @@ export function PageThumb({
   rounded = 'rounded-xl',
   lazy = true,
 }: PageThumbProps) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
   const [visible, setVisible] = useState(!lazy);
   const shellRef = useRef<HTMLDivElement | null>(null);
 
@@ -65,29 +64,16 @@ export function PageThumb({
     return () => observer.disconnect();
   }, [lazy, visible]);
 
-  useEffect(() => {
-    if (!bytes || !visible) return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    setSrc(null);
-    setFailed(false);
-    enqueueRender(() => renderPageThumbnailUrl(bytes, pageIndex, targetWidth * 2))
-      .then((url) => {
-        if (cancelled) {
-          if (url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-          return;
-        }
-        objectUrl = url;
-        setSrc(url);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-      if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
-    };
+  const loadThumb = useCallback(async () => {
+    if (!bytes || !visible) return Promise.reject(new Error('thumbnail not requested'));
+    return enqueueRender(() => renderPageThumbnailUrl(bytes, pageIndex, targetWidth * 2));
   }, [bytes, pageIndex, targetWidth, visible]);
+
+  // Same lifecycle rule as the full page: the URL a live <img> points at is only released once its
+  // replacement has decoded, so scrolling the rail never leaves a blank or broken thumbnail behind.
+  const thumb = useBlobImage(loadThumb, [loadThumb]);
+  const src = thumb.src;
+  const failed = thumb.failed && Boolean(bytes) && visible;
 
   const content = (
     <>
@@ -97,6 +83,8 @@ export function PageThumb({
           src={src}
           alt=""
           draggable={false}
+          onLoad={thumb.onImageLoad}
+          onError={thumb.onImageError}
           className={`absolute inset-0 h-full w-full ${rounded} object-contain transition-opacity duration-200`}
           style={{ opacity: dimmed ? 0.35 : 1, transform: `rotate(${rotation}deg)` }}
         />

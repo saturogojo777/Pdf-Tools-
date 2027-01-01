@@ -194,14 +194,16 @@ interface ProgressProps {
   label?: string;
   testId?: string;
   tone?: 'accent' | 'success';
+  /** Hides the "label … 42 %" row when another panel already shows the same status text. */
+  showLabel?: boolean;
 }
 
 /** Real determinate progress with an accessible value. */
-export function ProgressBar({ value, label, testId = 'progress-bar', tone = 'accent' }: ProgressProps) {
+export function ProgressBar({ value, label, testId = 'progress-bar', tone = 'accent', showLabel = true }: ProgressProps) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div className="w-full">
-      {label ? (
+      {label && showLabel ? (
         <div className="mb-1.5 flex items-center justify-between gap-3">
           <span className="truncate text-meta text-muted">{label}</span>
           <span className="tnum text-meta font-semibold text-ink">{percent}%</span>

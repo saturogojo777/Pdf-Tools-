@@ -10,6 +10,7 @@ import { getDocumentProxy, renderPageImageUrl } from '@/engine/render';
 import { describeSearch, findMatches, type PageText, type SearchOutcome } from '@/engine/textSearch';
 import { layoutTextItems } from '@/engine/textLayout';
 import { enqueueRender } from '@/lib/renderQueue';
+import { useBlobImage } from '@/hooks/useBlobImage';
 import { clamp, formatBytes, formatDate, pluralize } from '@/lib/format';
 import { getProgress, saveProgress } from '@/lib/progress';
 import { saveFile } from '@/lib/download';
@@ -25,6 +26,7 @@ import { PageThumb } from '@/components/ui/PageThumb';
 import { Sheet } from '@/components/ui/Sheet';
 import { PdfPicker } from '@/components/PdfPicker';
 import { ScreenHeader } from '@/components/shell/Shell';
+import { InlineBoundary } from '@/components/ErrorBoundary';
 
 const READING_PREFS_KEY = 'pageforge.reader.v2';
 
@@ -425,35 +427,39 @@ export function ReaderScreen() {
               </div>
             ) : loadingDoc && !bytes ? (
               <Skeleton className="h-full min-h-[320px] rounded-2xl" testId="reader-loading" />
-            ) : bytes && prefs.scroll ? (
-              <ReaderScroll
-                bytes={bytes}
-                pageCount={pageCount}
-                pageSizes={pageSizes}
-                pageIndex={pageIndex}
-                zoom={zoom}
-                nightMode={prefs.night}
-                onPageChange={handleScrolledPage}
-                annotating={annotating}
-                tool={tool}
-                annotations={annotations}
-                onAddAnnotation={addAnnotation}
-              />
-            ) : bytes ? (
-              <ReaderPageArea
-                bytes={bytes}
-                pageIndex={pageIndex}
-                nightMode={prefs.night}
-                zoom={zoom}
-                pan={pan}
-                onZoom={(next, nextPan) => {
-                  setZoom(next);
-                  if (nextPan) setPan(nextPan);
-                }}
-                onResetZoom={resetZoom}
-              />
             ) : (
-              <Skeleton className="h-full min-h-[320px] rounded-2xl" />
+              <InlineBoundary label="This page" testId="reader-page-boundary">
+                {bytes && prefs.scroll ? (
+                  <ReaderScroll
+                    bytes={bytes}
+                    pageCount={pageCount}
+                    pageSizes={pageSizes}
+                    pageIndex={pageIndex}
+                    zoom={zoom}
+                    nightMode={prefs.night}
+                    onPageChange={handleScrolledPage}
+                    annotating={annotating}
+                    tool={tool}
+                    annotations={annotations}
+                    onAddAnnotation={addAnnotation}
+                  />
+                ) : bytes ? (
+                  <ReaderPageArea
+                    bytes={bytes}
+                    pageIndex={pageIndex}
+                    nightMode={prefs.night}
+                    zoom={zoom}
+                    pan={pan}
+                    onZoom={(next, nextPan) => {
+                      setZoom(next);
+                      if (nextPan) setPan(nextPan);
+                    }}
+                    onResetZoom={resetZoom}
+                  />
+                ) : (
+                  <Skeleton className="h-full min-h-[320px] rounded-2xl" />
+                )}
+              </InlineBoundary>
             )}
 
             {pageCount > 0 ? (
@@ -808,7 +814,15 @@ export function ReaderScreen() {
         </div>
       </Sheet>
 
-      <Sheet open={metaOpen} onClose={() => setMetaOpen(false)} label="Document details" testId="reader-meta-sheet">
+      <Sheet
+        open={metaOpen}
+        onClose={() => setMetaOpen(false)}
+        label="Document details"
+        testId="reader-meta-sheet"
+        footer={
+          <Button label="Close" variant="secondary" size="md" fullWidth testId="reader-meta-close" onClick={() => setMetaOpen(false)} />
+        }
+      >
         <div className="px-5 pt-2">
           <p className="text-title text-ink">Document details</p>
           <p className="mt-0.5 truncate text-meta text-muted">{doc?.name}</p>
@@ -848,9 +862,7 @@ export function ReaderScreen() {
               onClick={() => void copyPageText()}
             />
           </div>
-          <div className="mt-3 pb-2">
-            <Button label="Close" variant="secondary" size="md" fullWidth testId="reader-meta-close" onClick={() => setMetaOpen(false)} />
-          </div>
+          <div className="pb-3" />
         </div>
       </Sheet>
     </div>
@@ -878,41 +890,28 @@ interface ReaderPageAreaProps {
 
 /** Real pdf.js page render with two-finger pinch, drag panning and double-tap zoom. */
 function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onResetZoom }: ReaderPageAreaProps) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [pending, setPending] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const dragStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const lastTap = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    setFailed(false);
-    setPending(true);
-    enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.8, pixelRatio: 1, quality: 0.9 }))
-      .then((url) => {
-        if (cancelled) {
-          if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-          return;
-        }
-        objectUrl = url;
-        setSrc(url);
-        setPending(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setFailed(true);
-          setPending(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-      if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
-    };
+  // A page that cannot be decoded at reading scale is retried once at a safer scale before we
+  // admit failure: very dense scans (a 139 MB textbook page) can blow past a low-end phone's
+  // canvas budget, and half resolution still beats a blank page.
+  const loadPage = useCallback(async () => {
+    try {
+      return await enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.8, pixelRatio: 1, quality: 0.9 }));
+    } catch (error) {
+      console.warn('[PageForge] page render fell back to a smaller scale', pageIndex + 1, error);
+      return enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.1, pixelRatio: 1, quality: 0.82 }));
+    }
   }, [bytes, pageIndex]);
+
+  // The blob URL is released only after the next bitmap has loaded, so a fast page flip can never
+  // revoke the URL a live <img> is still pointing at (that is what produced `<img alt="Page 118">`).
+  const page = useBlobImage(loadPage, [loadPage]);
+  const { src, pending, failed } = page;
 
   const distance = () => {
     const values = [...pointers.current.values()];
@@ -983,7 +982,17 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
       {failed ? (
         <div className="flex flex-col items-center gap-2 px-6 text-center" data-testid="reader-page-error">
           <Icon name="warning" size={20} className="text-warn" />
-          <p className="text-[11.5px] text-muted">This page could not be rendered. It may use unsupported features.</p>
+          <p className="text-[11.5px] text-muted">
+            Page {pageIndex + 1} could not be rendered. It may use unsupported features.
+          </p>
+          <button
+            type="button"
+            onClick={page.retry}
+            data-testid="reader-page-retry"
+            className="mt-1 flex h-12 items-center justify-center rounded-xl border border-line bg-card px-4 text-[12px] font-semibold text-ink"
+          >
+            Try this page again
+          </button>
         </div>
       ) : src ? (
         <motion.img
@@ -991,6 +1000,8 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
           src={src}
           alt={`Page ${pageIndex + 1}`}
           draggable={false}
+          onLoad={page.onImageLoad}
+          onError={page.onImageError}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
@@ -1006,7 +1017,7 @@ function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onRese
         <Skeleton className="h-full w-[70%] max-w-[280px] rounded-xl" testId="reader-page-skeleton" />
       )}
       <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/45 px-2.5 py-1 text-[9.5px] font-medium text-white/80 backdrop-blur">
-        Pinch or double-tap to zoom
+        {pending && src ? `Rendering page ${pageIndex + 1}…` : 'Pinch or double-tap to zoom'}
       </span>
     </div>
   );

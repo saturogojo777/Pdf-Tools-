@@ -83,7 +83,7 @@ function emptyStats(): CondenseStats {
   };
 }
 
-function summarize(stats: CondenseStats): string[] {
+function summarize(stats: CondenseStats, tinyGain = false): string[] {
   const notes: string[] = [];
   if (stats.shrunk > 0) {
     notes.push(`${stats.shrunk} of ${stats.photos} photos re-encoded`);
@@ -95,6 +95,11 @@ function summarize(stats: CondenseStats): string[] {
   notes.push('Text, links and vectors stay editable');
   const skipped = stats.skippedMask + stats.skippedFormat + stats.skippedColor + stats.skippedSmall + stats.decodeFail + stats.noGain;
   if (skipped > 0) notes.push(`${skipped} images left as-is (masks, CMYK, vector or already small)`);
+  // Honesty: a keep-text run that saves under 1 % is not a win. Say why, and name the mode that
+  // actually helps this class of file instead of leaving the user with "−0 %".
+  if (tinyGain) {
+    notes.push('Saving under 1 % — this file is mostly images keep-text cannot re-encode; Rasterise pages cuts scans far more');
+  }
   return notes;
 }
 
@@ -236,7 +241,7 @@ export async function condensePdf(bytes: ByteArray, options: CondenseOptions): P
       mimeType: 'application/pdf',
       size: beforeSize,
       pageCount,
-      notes: summarize(stats),
+      notes: summarize(stats, stats.photos > 0),
       metrics: { mode: 'keep-text', shrunk: 0, photos: stats.photos },
       beforeSize,
       afterSize: beforeSize,
@@ -253,13 +258,14 @@ export async function condensePdf(bytes: ByteArray, options: CondenseOptions): P
   options.onProgress?.(1, 'Compressed');
 
   const savedBytes = Math.max(0, beforeSize - afterSize);
+  const savedRatio = beforeSize > 0 ? savedBytes / beforeSize : 0;
   return {
     bytes: output,
     fileName: options.fileName ?? 'pageforge-compressed.pdf',
     mimeType: 'application/pdf',
     size: afterSize,
     pageCount,
-    notes: summarize(stats),
+    notes: summarize(stats, savedRatio < 0.01),
     metrics: {
       mode: 'keep-text',
       shrunk: stats.shrunk,

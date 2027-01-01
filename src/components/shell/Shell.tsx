@@ -32,10 +32,16 @@ export function ScreenHeader({ title, subtitle, onBack, actions, testId, eyebrow
           {eyebrow ? (
             <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">{eyebrow}</p>
           ) : null}
-          <h1 className="truncate text-[17px] font-semibold leading-[22px] tracking-[-0.015em] text-ink">{title}</h1>
-          {subtitle ? <p className="truncate text-meta leading-4 text-muted">{subtitle}</p> : null}
+          {/*
+            Two lines instead of one truncated line: a long file name next to five header actions
+            used to read "p…" on a 390 px phone, which tells the user nothing at all.
+          */}
+          <h1 className="break-words text-[17px] font-semibold leading-[21px] tracking-[-0.015em] text-ink line-clamp-2">
+            {title}
+          </h1>
+          {subtitle ? <p className="mt-0.5 truncate text-meta leading-4 text-muted">{subtitle}</p> : null}
         </div>
-        {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
       </div>
     </header>
   );

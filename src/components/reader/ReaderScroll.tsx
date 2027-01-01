@@ -4,6 +4,7 @@ import { AnnotationLayer } from '@/components/reader/AnnotationLayer';
 import type { Annotation, AnnotationTool } from '@/engine/annotate';
 import { renderPageImageUrl, type PageGeometry } from '@/engine/render';
 import { Skeleton } from '@/components/ui/Controls';
+import { useBlobImage } from '@/hooks/useBlobImage';
 
 /**
  * Continuous vertical scroll for the reader (Phase 3, B1).
@@ -179,48 +180,47 @@ interface PageImageProps {
 
 /** One live page bitmap. Released on unmount so memory tracks the viewport, not the document. */
 function PageImage({ bytes, pageIndex, nightMode, onError }: PageImageProps) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const reportError = useRef(onError);
+  reportError.current = onError;
+
+  const loadPage = useCallback(
+    () => enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.6, pixelRatio: 1, quality: 0.88 })),
+    [bytes, pageIndex],
+  );
+  const page = useBlobImage(loadPage, [loadPage]);
 
   useEffect(() => {
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    setFailed(false);
-    enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.6, pixelRatio: 1, quality: 0.88 }))
-      .then((url) => {
-        if (cancelled) {
-          if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-          return;
-        }
-        objectUrl = url;
-        setSrc(url);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setFailed(true);
-        onError();
-      });
-    return () => {
-      cancelled = true;
-      if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
-    };
-  }, [bytes, pageIndex, onError]);
+    if (page.failed) reportError.current();
+  }, [page.failed]);
 
-  if (failed) {
+  if (page.failed) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl bg-card text-center">
+      <div
+        className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl bg-card text-center"
+        data-testid={`reader-page-error-${pageIndex}`}
+      >
         <p className="text-[11px] text-muted">Page {pageIndex + 1} could not be rendered.</p>
+        <button
+          type="button"
+          onClick={page.retry}
+          data-testid={`reader-page-retry-${pageIndex}`}
+          className="flex h-12 items-center justify-center rounded-xl border border-line bg-surface px-3 text-[11.5px] font-semibold text-ink"
+        >
+          Try again
+        </button>
       </div>
     );
   }
 
-  if (!src) return <Skeleton className="h-full w-full rounded-xl" testId={`reader-page-skeleton-${pageIndex}`} />;
+  if (!page.src) return <Skeleton className="h-full w-full rounded-xl" testId={`reader-page-skeleton-${pageIndex}`} />;
 
   return (
     <img
-      src={src}
+      src={page.src}
       alt={`Page ${pageIndex + 1}`}
       draggable={false}
+      onLoad={page.onImageLoad}
+      onError={page.onImageError}
       data-testid={`reader-page-image-${pageIndex}`}
       className="h-full w-full select-none rounded-xl bg-white shadow-lift"
       style={{ filter: nightMode ? 'invert(1) hue-rotate(180deg)' : undefined }}
