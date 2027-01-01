@@ -30,10 +30,13 @@ Design options considered for the screen (user delegated the choice, so the reco
 B is more transparent but costs a full parse pass and a new screen; it stays on the backlog as an
 optional follow-up if the counts turn out to be too terse in practice.
 
-Verification: `tsc` clean, **353 tests / 45 files** green, including `raw-image.test.ts` (predictor
+Verification: `tsc` clean, **355 tests / 45 files** green, including `raw-image.test.ts` (predictor
 round-trips for every filter type, classification refusals, a full engine pass on a Flate scan that
 reopens the output and asserts `Filter=/DCTDecode`, `Width`/`Height` rewritten, `DecodeParms` gone,
-page count intact) and a CMYK opt-in test that proves the stream stops claiming CMYK.
+page count intact, the real `DecompressionStream` inflate the phone runs, and a CMYK opt-in test that
+proves the stream stops claiming CMYK). Honest gap: `browserRawRecoder` (canvas → JPEG) cannot run in
+the test environment — a failure there degrades to "skipped, original returned", which the engine test
+does cover.
 
 ## 1.6.2 — 2027-01-01 (`versionCode 14`)
 

@@ -175,6 +175,21 @@ describe('image classification', () => {
   });
 });
 
+describe('browser inflate (the code path the phone runs)', () => {
+  it('inflates a real zlib stream through DecompressionStream', async () => {
+    const { browserInflate } = await import('@/engine/condense');
+    const source = sampleBuffer(4096);
+    const inflated = await browserInflate(new Uint8Array(deflateSync(source)));
+    expect(inflated).not.toBeNull();
+    expect(Array.from(inflated ?? [])).toEqual(Array.from(source));
+  });
+
+  it('returns null for bytes that are not zlib', async () => {
+    const { browserInflate } = await import('@/engine/condense');
+    await expect(browserInflate(new Uint8Array([1, 2, 3, 4, 5]))).resolves.toBeNull();
+  });
+});
+
 describe('keep-text compression of a lossless scan', () => {
   const WIDTH = 220;
   const HEIGHT = 220;
