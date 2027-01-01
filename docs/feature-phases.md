@@ -57,7 +57,7 @@ Android variants), Ghostscript (AGPL). Read them to understand behaviour, then c
 | Background raster (worker) + doc LRU + persisted thumbnails | **shipped 1.2.0** (legacy big-file glyph remains) | **2** |
 | Continuous vertical scroll, TOC, copy page text, night mode | **shipped 1.3.0** (bookmarks + drag selection remain) | **3** |
 | Highlights/freehand + flatten export, honest signature label | **shipped 1.4.0** (text notes still open) | **4** |
-| AcroForm detect + fill + flatten | missing (B5) | **5** |
+| AcroForm detect + fill + flatten | **shipped 1.5.0** (field creation deferred) | **5** |
 | Offline OCR + searchable text layer + OCR-fed search | missing (B7) | **6** |
 | Quality gate: e2e matrix, perf budgets, a11y, docs, final report | partial | **7** |
 
@@ -144,7 +144,7 @@ layer, undo works after 20 strokes, no jank while inking.
 
 ---
 
-### Phase 5 — Forms + signature (L · ~3–4 days)
+### Phase 5 — Forms (L · ~3–4 days) — **DONE in 1.5.0** *(fill-only + flatten; certificate signing deferred with reason)*
 
 - B5 detect AcroForm fields, render widgets, fill text/checkbox/radio/dropdown, flatten on export.
 - B4 real certificate signature **only if** a licence-verified, browser-capable library is found;

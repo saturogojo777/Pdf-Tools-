@@ -15,6 +15,7 @@ export type ToolId =
   | 'repair'
   | 'metadata'
   | 'compare'
+  | 'forms'
   | 'reader';
 
 export type ToolCategory = 'Arrange' | 'Optimize' | 'Convert' | 'Secure' | 'Review';
@@ -191,6 +192,17 @@ export const TOOLS: ToolDefinition[] = [
     gradient: 'from-[#0EA5E9] to-[#6366F1]',
     keywords: ['diff', 'difference', 'versions', 'changes', 'review'],
     route: '/tool/compare',
+  },
+  {
+    id: 'forms',
+    title: 'Fill a Form',
+    short: 'Forms',
+    description: 'Fill real AcroForm fields, then flatten them',
+    icon: 'check-circle',
+    category: 'Review',
+    gradient: 'from-[#22C55E] to-[#0EA5E9]',
+    keywords: ['form', 'fill', 'acroform', 'field', 'checkbox', 'application'],
+    route: '/tool/forms',
   },
   {
     id: 'reader',

@@ -24,6 +24,7 @@ import { ExtractImagesTool } from '@/tools/ExtractImagesTool';
 import { RepairTool } from '@/tools/RepairTool';
 import { MetadataTool } from '@/tools/MetadataTool';
 import { CompareTool } from '@/tools/CompareTool';
+import { FormTool } from '@/tools/FormTool';
 import { toolById } from '@/tools/registry';
 import { Button } from '@/components/ui/Button';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -72,6 +73,8 @@ function ScreenRouter() {
           return <MetadataTool />;
         case 'compare':
           return <CompareTool />;
+        case 'forms':
+          return <FormTool />;
         case 'reader':
           return <ReaderScreen />;
       }

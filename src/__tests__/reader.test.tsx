@@ -55,6 +55,7 @@ describe('reader (approved option N)', () => {
 
   it('jumps through the page grid sheet and updates the badge', async () => {
     await openReader(docId);
+    await waitFor(() => expect(screen.getByTestId('reader-pages').hasAttribute('disabled')).toBe(false), { timeout: 8000 });
     fireEvent.click(screen.getByTestId('reader-pages'));
     await waitFor(() => expect(screen.getByTestId('reader-pages-grid')).toBeTruthy());
     fireEvent.click(screen.getByTestId('reader-page-thumb-2'));

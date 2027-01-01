@@ -21,6 +21,7 @@ export type PdfErrorCode =
   | 'ALREADY_UNENCRYPTED'
   | 'NOT_ENCRYPTED'
   | 'STORAGE_FULL'
+  | 'NO_FORM_FIELDS'
   | 'INTERNAL';
 
 interface ErrorCopy {
@@ -92,6 +93,11 @@ const COPY: Record<PdfErrorCode, ErrorCopy> = {
   NOT_ENCRYPTED: {
     title: 'No protection found',
     message: 'This file is not encrypted, so there is no password to remove.',
+  },
+  NO_FORM_FIELDS: {
+    title: 'No fillable fields',
+    message:
+      'This PDF was not built as a form, so there is nothing to type into. Use Sign & Annotate to place text, or ask for a fillable version of the document.',
   },
   STORAGE_FULL: {
     title: 'Phone storage is full',

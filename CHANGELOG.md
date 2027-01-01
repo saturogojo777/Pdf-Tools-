@@ -4,6 +4,30 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.5.0 — 2027-01-01 (`versionCode 11`)
+
+Phase 5 of [`docs/feature-phases.md`](docs/feature-phases.md): forms, fill-only. The 16th tool.
+
+- **Fill a Form (B5).** A new tool reads the document's real AcroForm fields — text, checkbox,
+  dropdown, option list, radio — and groups them by page. Answers are written into the actual fields,
+  appearances are regenerated so they are visible, and the saved file is still a fillable form
+  (editable later in Adobe, Xodo and Preview).
+- **Flatten, or remove fields.** A switch saves the answers as page content instead (prints
+  everywhere, cannot be edited afterwards, and says exactly that). A second action keeps the answers
+  visible but removes every interactive field.
+- **Honest empty state.** A PDF without a form says *"No fillable fields"* and points at Sign &
+  Annotate, instead of offering a button that writes nothing.
+- **Signature-type fields are named, not faked.** A field that expects a certificate signature is
+  labelled as such and never silently "filled" with a picture.
+- **Certificate signing stays deferred on purpose** (B4): it needs the user's own certificate and a
+  licence-verified browser library. The app keeps the honest stamp wording from 1.4.0 rather than
+  showing a "signed" badge that proves nothing.
+
+Verification: `tsc` clean, **254 tests / 38 files** green — 9 engine probes (field enumeration with
+page geometry, values surviving a reload, flatten removing `/Annots`, read-only/unknown guards) and
+5 UI probes (picker, real fields read from a generated form, action enabling after typing, flatten
+switch copy, no-fields state).
+
 ## 1.4.0 — 2027-01-01 (`versionCode 10`)
 
 Phase 4 of [`docs/feature-phases.md`](docs/feature-phases.md): markup that other apps understand.

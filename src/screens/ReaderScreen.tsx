@@ -625,7 +625,7 @@ export function ReaderScreen() {
               <button
                 type="button"
                 onClick={() => setPagesOpen(true)}
-                disabled={!bytes || pageCount === 0}
+                disabled={pageCount === 0}
                 aria-label="Jump to a page"
                 data-testid="reader-pages"
                 className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink disabled:opacity-30"

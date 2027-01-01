@@ -5,7 +5,7 @@ Sources were cloned to `/tmp` (outside the repo) and read; nothing from those
 repositories was copied into `src/`.
 
 - Date: 2026-12-29
-- Our app: PageForge `1.4.0`, MIT, Capacitor 7 + React + TypeScript, `@cantoo/pdf-lib` + `pdfjs-dist`
+- Our app: PageForge `1.5.0`, MIT, Capacitor 7 + React + TypeScript, `@cantoo/pdf-lib` + `pdfjs-dist`
 - Compared against:
   - **PaperKnife** (closest twin) — AGPL-3.0, React + TS + Capacitor, 58 TS/TSX files, 18 tool components
   - **PaperKnife+** — GPL-3.0, Kotlin/Jetpack Compose rewrite (reference only, different stack)
@@ -161,7 +161,7 @@ code (nothing copied from the AGPL/GPL sources):
 | 8 | Signature reuse (newest three, on-device, unique ids) | `src/lib/signatures.ts`, `src/tools/SignTool.tsx` |
 | 9 | Haptics on success/error (native only, never throws) | `src/lib/haptics.ts`, `src/hooks/useToolRun.ts` |
 
-Registry went from 10 to 15 tools (compare added last). Regression tests: `condense.test.ts`, `new-tools.test.ts`,
+Registry went from 10 to 16 tools (compare and forms added last). Regression tests: `condense.test.ts`, `new-tools.test.ts`,
 `textLayout.test.ts`, `signatures.test.ts`, updated `security.test.ts` and `app.test.tsx`.
 
 ## 7. What was *not* done
