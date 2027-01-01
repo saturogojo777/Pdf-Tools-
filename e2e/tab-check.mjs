@@ -138,6 +138,23 @@ const waitForShell = (attempts = 12) => {
 
 const failures = [];
 
+/**
+ * Finds a bottom-nav tab, retrying while the WebView hierarchy is still bare.
+ *
+ * A cold start can return a tree with system nodes only — no nav labels at all — which used to be
+ * reported as "no node labelled Files" and failed the whole job on a healthy build.
+ */
+const findTab = (tab, attempts = 8, gap = 2500) => {
+  let xml = dump();
+  let point = findTapPoint(xml, tab);
+  for (let i = 0; i < attempts && !point; i += 1) {
+    sleep(gap);
+    xml = dump();
+    point = findTapPoint(xml, tab);
+  }
+  return { xml, point };
+};
+
 /** Poll until the hierarchy satisfies a predicate, then return it. */
 const waitFor = (predicate, attempts = 10, gap = 2000) => {
   let xml = '';
@@ -212,8 +229,7 @@ const checkReader = () => {
 };
 
 for (const check of CHECKS) {
-  const before = dump();
-  const point = findTapPoint(before, check.tab);
+  const { xml: before, point } = findTab(check.tab);
 
   if (!point) {
     failures.push(`${check.name}: no node labelled exactly "${check.tab}" — labels: ${screenLabels(before)}`);
@@ -224,8 +240,8 @@ for (const check of CHECKS) {
   sleep(3500);
 
   let after = dump();
-  // One retry: a tap can land while the web view is still settling.
-  if (!check.expect.every((expectation) => expectation.test.test(after))) {
+  // A tap can land while the web view is still settling; retry twice before failing.
+  for (let attempt = 0; attempt < 2 && !check.expect.every((expectation) => expectation.test.test(after)); attempt += 1) {
     adb('shell', 'input', 'tap', String(point.x), String(point.y));
     sleep(3500);
     after = dump();
