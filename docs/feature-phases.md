@@ -1,0 +1,230 @@
+# PageForge — best-fit sources + phased build plan
+
+Created: 2027-01-01 · baseline **1.1.2 (versionCode 6)**, commit `e075fac`
+Companion docs: [`roadmap.md`](roadmap.md) (gaps), [`bug-hunt-1.1.2.md`](bug-hunt-1.1.2.md) (audit)
+
+Purpose: pick, per feature, the **best open-source source of truth** for our app, prove it is
+licence-safe for an MIT app, and split the work into phases that each end with a tested APK.
+Nothing here is copied blindly — we study behaviour, then write our own code in this repo's
+style (Capacitor + React + pdf.js + pdf-lib, offline, no cloud).
+
+---
+
+## 0. What our app is (the filter every decision passed through)
+
+| Constraint | Value |
+|---|---|
+| Shell | Capacitor 7 Android WebView APK, no server, no PWA chrome |
+| Engine | `pdfjs-dist` (Apache-2.0) for rendering/text + `@cantoo/pdf-lib` (MIT) for writing |
+| Licence | **MIT** for our code; third-party notices required for Apache/MIT deps |
+| Privacy | Nothing leaves the device. No accounts, no telemetry, no ads, no output watermark |
+| UX | Light + dark theme, 48 dp targets, 4 states per screen (loading / empty / error / offline-safe), native feel — no web feel |
+| Doc types that must survive | 239-page / 23.6 MB scans, text PDFs, A0 posters (raster cap already enforced) |
+
+That filter rules out anything server-side (Stirling's Java engine, OCRmyPDF, Ghostscript) and
+anything with copyleft (MuPDF, PaperKnife, PaperKnife+, Images-to-PDF) — those can only be **read**.
+
+---
+
+## 1. Best-fit sources per area (verified licences)
+
+| Area | Best source to study | Licence | How we use it |
+|---|---|---|---|
+| Reader UX, continuous scroll, text layer, outline/TOC, find | **pdf.js** viewer (`mozilla/pdf.js`, `web/pdf_viewer.js`) | **Apache-2.0** | Patterns + its public API (`getOutline()`, `getTextContent()`, text layer geometry). We already depend on it |
+| Document writing (reorder, watermark, stamps, image embed, metadata, forms objects) | **@cantoo/pdf-lib** (already in use) | **MIT** | Direct use, notice already shipped |
+| Tool behaviour catalogue (what each tool should offer, edge cases, copy) | **Stirling-PDF** | **MIT core, but `engine/`, `frontend/editor/src/proprietary/`, `app/(proprietary|saas)/` are carved out** | **Behaviour reference only.** Directory-level carve-outs make code copying unsafe, so we never paste Stirling code — we match its *feature set* and write our own |
+| OCR | **tesseract.js 7** + `tesseract.js-core` + `tessdata_fast/best_int` | **Apache-2.0** | Real dependency, vendored into the APK for offline use. Budget: core WASM ≈ 1.06 MB + `eng` model ≈ 2.95 MB → ~4.5 MB first use, run in a worker |
+| Compression that keeps text sharp (downsample images instead of re-rasterising) | **qpdf** / **pdfcpu** / Stirling's compressor notes | Apache-2.0 / Apache-2.0 | Algorithm ideas only (they are not JS) |
+| Repair | **qpdf**, and our existing `repair.ts` behaviour | Apache-2.0 | Ideas; keep our rebuild-and-repair approach |
+| Annotation interaction model (highlight, freehand, shapes, notes) | **Stirling annotate** + **pdf.js annotation layer** | MIT (behaviour) / Apache-2.0 | Our own canvas overlay + pdf-lib writes standard annotations |
+| Forms | **pdf.js** annotation/field layer + **pdf-lib** form API | Apache-2.0 / MIT | pdf-lib `getForm()` for writing, pdf.js for rendering widgets |
+| Digital signatures | *not chosen yet* — `@signpdf` licence unverified, `node-signpdf` is Node-only | — | Phase 5 will verify before touching; until then the UI says **"visible signature stamp, not a certificate signature"** |
+| Reader OOM lessons | pdf.js discussion #21423, openstand issue #1 | — | Already applied in 1.1.2 (lazy + cleanup + area cap) |
+
+**Never**: MuPDF (AGPL), PaperKnife (AGPL-3.0), PaperKnife+ (GPL-3.0), iText/PDFBox (AGPL in the
+Android variants), Ghostscript (AGPL). Read them to understand behaviour, then close the file.
+
+---
+
+## 2. Feature map (what exists, what we add, where it lands)
+
+| Feature | Status | Phase |
+|---|---|---|
+| 15 tools: merge, split, compress, organise, images→PDF, PDF→images, protect, unlock, watermark/page numbers, sign (stamp), text, extract images, repair, metadata, compare | **shipped** | — |
+| Reader: page rail, page grid, cross-page search, zoom/pan, doc details, last-page memory | **shipped** | — |
+| Crash recovery card, lazy/revoked thumbnails, raster cap, page cleanup | **shipped 1.1.2** | — |
+| Storage honesty: quota error, memory-fallback banner, `storage.persist()` + real `estimate()` | missing (A1–A3) | **1** |
+| Background raster (worker) + doc LRU + persisted thumbnails | missing (A4, A5, A7, A8) | **2** |
+| Continuous vertical scroll, TOC/bookmarks, text selection+copy, night mode | missing (B1, B2, B3, B8) | **3** |
+| Highlights/freehand/notes + flatten export, honest signature label | missing (B6, B4a) | **4** |
+| AcroForm detect + fill + flatten | missing (B5) | **5** |
+| Offline OCR + searchable text layer + OCR-fed search | missing (B7) | **6** |
+| Quality gate: e2e matrix, perf budgets, a11y, docs, final report | partial | **7** |
+
+---
+
+## 3. Phases
+
+Every phase follows the same gate — no phase skips it:
+
+1. **Design gate**: two options per screen (mockup + states), user picks one, that pick is the spec.
+2. **Implement** in small commits on `arena/fcbfe677-pdf-tools`.
+3. **Verify**: `tsc` clean, full vitest suite green, new tests for the phase, engine/e2e where relevant.
+4. **Ship**: version bump + `versionCode`, CHANGELOG line, CI run green, clickable APK links.
+5. **Report**: what changed, what was verified, what is still open.
+
+---
+
+### Phase 1 — Storage honesty (S · ~1 day)
+
+**Why first**: the only remaining paths where a user's file can disappear without a message.
+
+- A1 quota: catch `QuotaExceededError` in `fileStore.saveDocument`, surface a real message
+  ("Storage full — delete a file to import this"), with a *Go to Files* action.
+- A2 fallback: when `useMemory` turns on, show a persistent banner in Files and Settings
+  ("This session can't save files to disk; they vanish when the app closes").
+- A3 durability: call `navigator.storage.persist()` once on first import, and replace the
+  hard-coded storage budget in Settings with `navigator.storage.estimate()` (usage + quota),
+  falling back to the current numbers when the API is missing.
+
+**Acceptance**: forced quota error shows the message and the file is not silently dropped;
+missing-IDB run shows the banner in both screens; Settings bar uses the real quota.
+**Tests**: fake-IDB quota test, absent-IDB test, Settings assertion on `estimate()`.
+**Risk**: low. No engine change.
+
+---
+
+### Phase 2 — Performance core (L · ~2–3 days)
+
+- A4 **worker raster**: compression and PDF→images rasterise inside a module worker with
+  `OffscreenCanvas`; the UI receives `{page, pages}` progress and stays scrollable. Fallback to the
+  current path when `OffscreenCanvas`/worker is unavailable (older WebViews).
+- A5 **document LRU**: cap open pdf.js documents (4), evict least-recently-used, keep the current
+  screen's document pinned.
+- A7/A8 **persisted thumbnails**: store a ~200 px JPEG per document in IndexedDB (keyed by doc id +
+  size + mtime); Files and the reader rail read that first, then upgrade to a live render.
+  The ">8 MB skip" constant disappears.
+
+**Acceptance**: 239-page compress keeps the UI responsive (long-task probe), no more than N page
+bitmaps alive during export, Files opens with previews already painted.
+**Tests**: engine-scale gains a 240-page compress with a wall-clock ceiling; LRU unit test;
+thumbnail cache hit/miss test.
+**Risk**: medium — worker must not break encrypted docs or protected files; keep the fallback path.
+
+---
+
+### Phase 3 — Reader v2 (L · ~3–4 days) — the biggest visible jump
+
+- B1 **continuous vertical scroll**: virtualised page list, ≤3 page bitmaps alive, scroll position
+  restored per document, `IntersectionObserver` renders ahead by one screen.
+- B2 **TOC / outline + bookmarks**: pdf.js `getOutline()` panel with nesting and page targets;
+  user bookmarks stored per document in IndexedDB.
+- B3 **text selection + copy**: pdf.js text layer positioned over the canvas, long-press select,
+  copy/share, and highlight-from-selection (feeds Phase 4).
+- B8 **night mode**: invert + dim filter on the page bitmap only (toolbar/UI untouched).
+
+**Acceptance**: a 239-page file scrolls end-to-end at 55+ fps on a mid-range phone, memory stays flat,
+TOC jumps land on the right page, selection copies exact text, night mode toggles without re-render.
+**Tests**: page-recycling unit test, outline parsing test, text-layer geometry test, e2e scroll-to-end.
+**Risk**: medium-high — the reader is the most-touched screen; keep the single-page path behind the
+same component so nothing else breaks.
+
+---
+
+### Phase 4 — Annotations (L · ~3 days)
+
+- B6 highlight / underline / strikeout / freehand ink / text notes, drawn on a canvas overlay with
+  undo/redo, saved as **standard PDF annotations** (so Adobe/Xodo show them) plus optional flatten.
+- B4a honest signature label until real signing lands, and "Flatten annotations" in the export sheet.
+
+**Acceptance**: annotations survive re-open, appear in another reader, flatten removes the interactive
+layer, undo works after 20 strokes, no jank while inking.
+**Tests**: annotation write/read round-trip, flatten removes `/Annots`, overlay geometry test.
+**Risk**: medium — geometry/zoom mapping is the classic bug source; test at 3 zoom levels.
+
+---
+
+### Phase 5 — Forms + signature (L · ~3–4 days)
+
+- B5 detect AcroForm fields, render widgets, fill text/checkbox/radio/dropdown, flatten on export.
+- B4 real certificate signature **only if** a licence-verified, browser-capable library is found;
+  otherwise keep the honest label and document why.
+
+**Acceptance**: a standard AcroForm PDF fills correctly, values persist in the saved file, flatten
+bakes them in; non-form PDFs show the clear empty state.
+**Tests**: fill/round-trip on a generated form, flatten test, encrypted-form guard.
+**Risk**: medium — field appearances (`/AP`) are the usual trap; regenerate appearances on save.
+
+---
+
+### Phase 6 — Offline OCR (L · ~3–4 days)
+
+- B7 tesseract.js in a worker, language packs vendored in the APK (start `eng`, add `urd/ara/hin` if
+  the download size is acceptable), page render at 300 dpi, per-page progress + cancel.
+- Searchable output: invisible text layer over the original page via pdf-lib, so the existing reader
+  search works on scans.
+- Honest copy: OCR is slow (seconds per page) and accuracy depends on scan quality.
+
+**Acceptance**: a 10-page scan produces a searchable PDF whose text matches `pdftotext -raw` on the
+text layer; cancel mid-run leaves no partial file; app size growth is shown in the UI before download.
+**Tests**: OCR smoke on a synthetic scan, text-layer placement test, cancel test, APK size assertion.
+**Risk**: high — APK size (+5 MB) and memory on low-end devices; two workers max, hard cap.
+
+---
+
+### Phase 7 — Quality gate (M · ~1–2 days)
+
+- e2e matrix: every route, every tool happy path, plus the 239-page stress case on the emulator.
+- Perf budgets asserted (first paint, screen switch, compress responsiveness).
+- a11y pass: 48 dp targets, focus rings (inputs excluded), screen-reader labels on new panels.
+- Docs: README feature table, notices file for Apache-2.0 deps, final report.
+
+**Acceptance**: CI green on both jobs, budgets asserted in a test (not a comment), notices complete.
+
+---
+
+## 4. Sequencing and effort
+
+| Phase | Scope | Effort | Depends on | User-visible win |
+|---|---|---|---|---|
+| 1 | Storage honesty | 1 d | — | no silent file loss |
+| 2 | Perf core (worker, LRU, thumb cache) | 2–3 d | — | no lag on big jobs, instant Files |
+| 3 | Reader v2 (scroll, TOC, select, night) | 3–4 d | 2 (bitmap budget) | feels like Xodo |
+| 4 | Annotations + flatten | 3 d | 3 (selection) | markup on phone |
+| 5 | Forms (+ signature if licence-verified) | 3–4 d | 4 (flatten) | fill & sign documents |
+| 6 | Offline OCR | 3–4 d | 2 (worker), 3 (search layer) | scanned files become searchable |
+| 7 | Quality gate | 1–2 d | all | proof, not claims |
+
+Total ≈ 16–21 focused days. Each phase is independently shippable, so the app is never in a
+half-finished state, and every phase ends with a version bump + APK for your real-device audit.
+
+**Ordering rationale**: value per hour is highest in Phase 1 (silent data loss), then Phase 2
+(everything else gets faster and the reader needs the bitmap budget), then Phase 3 (the one change
+users feel instantly). Phases 4–6 are additive and can be reordered by your priority with no
+rework, because they all build on the annotation/worker/search foundations laid earlier.
+
+---
+
+## 5. Decisions I need from you (per phase, at the design gate)
+
+| Phase | Decision |
+|---|---|
+| 1 | Two storage-honesty designs (banner vs inline card) — pick one |
+| 2 | Worker raster: no visible design change; confirm you accept a 1.1.x jump without UI changes |
+| 3 | Two reader layouts (pure scroll vs scroll + sticky page chip) — pick one |
+| 4 | Inking model (single-finger draw vs draw-toggle button) — pick one |
+| 5 | Forms scope: fill-only vs fill + create fields |
+| 6 | OCR languages: English only vs English + Urdu + Arabic (+ ~3 MB) |
+
+---
+
+## 6. Licence handling (non-negotiable)
+
+- Our code stays **MIT**; `LICENSE` unchanged.
+- Apache-2.0 deps (pdf.js, tesseract.js, tessdata) require a **NOTICE/third-party notices** file we
+  ship in the repo and in Settings → About.
+- Copyleft sources are **read-only**: MuPDF, PaperKnife, PaperKnife+, iText, PDFBox, Ghostscript,
+  swati4star/Images-to-PDF. Their behaviour may be reimplemented; their code may not be pasted,
+  translated line-by-line, or used as a compiled dependency.
+- Stirling-PDF has directory-level carve-outs — treated as behaviour reference only, no code copying.
+- Any new runtime dependency gets a licence line in this document **before** `npm install`.

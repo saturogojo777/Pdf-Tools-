@@ -36,6 +36,7 @@ unstyled-APK bug that shipped because the CSS bundle was never inspected.
 Honest, code-verified list of what is still missing or imperfect — defects first, then feature gaps
 versus Xodo/Adobe/PDF Expert, then the recommended next three steps:
 
+- [`docs/feature-phases.md`](docs/feature-phases.md) — best-fit open-source sources per feature (with licences) and the phased build plan
 - [`docs/roadmap.md`](docs/roadmap.md) — remaining backlog with effort estimates
 - [`docs/bug-hunt-1.1.2.md`](docs/bug-hunt-1.1.2.md) — the 1.1.2 root-cause audit and the 120-page engine test results
 
