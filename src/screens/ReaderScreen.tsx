@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { inspectPdf } from '@/engine/inspect';
 import { getOutline, getPageSizes, getPageTextString, type PageGeometry, type PdfOutlineEntry } from '@/engine/render';
 import { ReaderScroll } from '@/components/reader/ReaderScroll';
+import { applyAnnotations, type Annotation, type AnnotationTool } from '@/engine/annotate';
 import { inspectDocument, type QuickDocInfo } from '@/engine/render';
 import { describeError } from '@/engine/errors';
 import { getDocumentProxy, renderPageImageUrl } from '@/engine/render';
@@ -81,6 +82,11 @@ export function ReaderScreen() {
   const [outline, setOutline] = useState<PdfOutlineEntry[] | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [annotating, setAnnotating] = useState(false);
+  const [tool, setTool] = useState<AnnotationTool>('highlight');
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [saveMarkupOpen, setSaveMarkupOpen] = useState(false);
+  const [savingMarkup, setSavingMarkup] = useState(false);
 
   const doc = useMemo(() => documents.find((entry) => entry.id === id) ?? null, [documents, id]);
 
@@ -186,6 +192,43 @@ export function ReaderScreen() {
     void getOutline(bytes)
       .then(setOutline)
       .catch(() => setOutline([]));
+  };
+
+  const addAnnotation = useCallback((annotation: Annotation) => {
+    setAnnotations((current) => [...current, annotation]);
+  }, []);
+
+  const undoAnnotation = () => setAnnotations((current) => current.slice(0, -1));
+
+  const saveMarkup = async (mode: 'annotations' | 'flatten') => {
+    if (!bytes || !doc || annotations.length === 0) return;
+    setSavingMarkup(true);
+    try {
+      const output = await applyAnnotations(bytes, annotations, {
+        mode,
+        fileName: doc.name.replace(/\.pdf$/i, ''),
+      });
+      const meta = await add({
+        name: output.fileName,
+        bytes: output.bytes,
+        pageCount: output.pageCount,
+        kind: 'output',
+      });
+      toast.push({
+        title: mode === 'flatten' ? 'Markup flattened' : 'Markup saved',
+        message: output.notes[0] ?? output.fileName,
+        tone: 'success',
+      });
+      setSaveMarkupOpen(false);
+      setAnnotating(false);
+      setAnnotations([]);
+      navigate(`/reader?id=${meta.id}`, { replace: true });
+    } catch (caught) {
+      const described = describeError(caught);
+      toast.push({ title: described.title, message: described.message, tone: 'error' });
+    } finally {
+      setSavingMarkup(false);
+    }
   };
 
   const copyPageText = async () => {
@@ -324,6 +367,13 @@ export function ReaderScreen() {
               }}
             />
             <IconButton
+              icon="markup"
+              label={annotating ? 'Close markup tools' : 'Mark up this page'}
+              testId="reader-annotate"
+              disabled={!bytes}
+              onClick={() => setAnnotating((current) => !current)}
+            />
+            <IconButton
               icon="list"
               label="Table of contents"
               testId="reader-toc"
@@ -384,6 +434,10 @@ export function ReaderScreen() {
                 zoom={zoom}
                 nightMode={prefs.night}
                 onPageChange={handleScrolledPage}
+                annotating={annotating}
+                tool={tool}
+                annotations={annotations}
+                onAddAnnotation={addAnnotation}
               />
             ) : bytes ? (
               <ReaderPageArea
@@ -430,6 +484,57 @@ export function ReaderScreen() {
             </div>
           ) : null}
           <div className="rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lift backdrop-blur-xl">
+            {annotating ? (
+              <div className="mb-2 rounded-xl border border-accent/30 bg-accent-soft p-1.5" data-testid="reader-annotate-bar">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTool('highlight')}
+                    aria-pressed={tool === 'highlight'}
+                    data-testid="reader-tool-highlight"
+                    className={`flex min-h-[48px] flex-1 items-center justify-center gap-1 rounded-lg text-[11.5px] font-semibold ${
+                      tool === 'highlight' ? 'bg-accent text-white' : 'text-accentink'
+                    }`}
+                  >
+                    <Icon name="markup" size={15} /> Highlight
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTool('ink')}
+                    aria-pressed={tool === 'ink'}
+                    data-testid="reader-tool-ink"
+                    className={`flex min-h-[48px] flex-1 items-center justify-center gap-1 rounded-lg text-[11.5px] font-semibold ${
+                      tool === 'ink' ? 'bg-accent text-white' : 'text-accentink'
+                    }`}
+                  >
+                    <Icon name="sign" size={15} /> Draw
+                  </button>
+                  <button
+                    type="button"
+                    onClick={undoAnnotation}
+                    disabled={annotations.length === 0}
+                    aria-label="Undo the last mark"
+                    data-testid="reader-annotate-undo"
+                    className="flex h-12 w-12 items-center justify-center rounded-lg text-accentink disabled:opacity-35"
+                  >
+                    <Icon name="undo" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSaveMarkupOpen(true)}
+                    disabled={annotations.length === 0}
+                    aria-label="Save markup"
+                    data-testid="reader-annotate-save"
+                    className="flex h-12 shrink-0 items-center justify-center rounded-lg bg-ink px-3 text-[11.5px] font-semibold text-canvas disabled:opacity-35"
+                  >
+                    Save · {annotations.length}
+                  </button>
+                </div>
+                <p className="mt-1 px-1 text-[10px] text-muted">
+                  Markup mode: scrolling is paused. Draw on the page, then save.
+                </p>
+              </div>
+            ) : null}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -610,6 +715,50 @@ export function ReaderScreen() {
             {outcome && outcome.total === 0 ? (
               <p className="py-3 text-center text-[11.5px] text-muted">No matches on any page.</p>
             ) : null}
+          </div>
+        </div>
+      </Sheet>
+
+      <Sheet open={saveMarkupOpen} onClose={() => setSaveMarkupOpen(false)} label="Save markup" testId="reader-save-markup-sheet">
+        <div className="px-5 pt-2">
+          <p className="text-title text-ink">Save markup</p>
+          <p className="mt-0.5 text-meta text-muted">
+            {annotations.length} mark{annotations.length === 1 ? '' : 's'} on this document
+          </p>
+          <div className="mt-4 space-y-2">
+            <Button
+              label="Keep as PDF annotations"
+              icon="markup"
+              size="md"
+              fullWidth
+              loading={savingMarkup}
+              testId="reader-save-annotations"
+              onClick={() => void saveMarkup('annotations')}
+            />
+            <p className="px-1 text-[10.5px] leading-[14px] text-muted">
+              Editable later, and Adobe / Xodo / Preview show them as normal markup.
+            </p>
+            <Button
+              label="Flatten into the page"
+              icon="compress"
+              variant="secondary"
+              size="md"
+              fullWidth
+              loading={savingMarkup}
+              testId="reader-save-flatten"
+              onClick={() => void saveMarkup('flatten')}
+            />
+            <p className="px-1 text-[10.5px] leading-[14px] text-muted">
+              Burned into the page: prints everywhere, but cannot be removed afterwards.
+            </p>
+            <Button
+              label="Cancel"
+              variant="ghost"
+              size="md"
+              fullWidth
+              testId="reader-save-markup-cancel"
+              onClick={() => setSaveMarkupOpen(false)}
+            />
           </div>
         </div>
       </Sheet>

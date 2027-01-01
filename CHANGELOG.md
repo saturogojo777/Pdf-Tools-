@@ -4,6 +4,29 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.4.0 — 2027-01-01 (`versionCode 10`)
+
+Phase 4 of [`docs/feature-phases.md`](docs/feature-phases.md): markup that other apps understand.
+
+- **Markup in the reader (B6).** A new markup action opens a draw-toggle toolbar (highlight /
+  freehand ink / undo / save). While it is on, scrolling pauses so a stroke never fights the list;
+  turning it off restores scrolling. Geometry is captured in normalised page space, so a mark lands
+  where the finger was at any zoom level.
+- **Two honest delivery modes.** *Keep as PDF annotations* writes real `/Highlight` and `/Ink`
+  dictionaries (Adobe, Xodo and Preview show them as editable markup). *Flatten into the page* paints
+  the same shapes into the content stream, so it prints everywhere and cannot be removed — the app
+  says exactly that, in that order.
+- **Undo, and no empty files.** Undo removes the last mark; saving is disabled until something is
+  drawn, and degenerate taps are dropped instead of producing an invisible annotation.
+- **Sign tool tells the truth (B4a).** *Sign & Annotate* now states plainly that it produces a
+  visible signature stamp, not a certificate signature, and that it does not prove the file is
+  unchanged since signing.
+
+Verification: `tsc` clean, **240 tests / 36 files** green — 8 engine probes (annotation dictionaries
+on the right pages, flatten leaving no `/Annots`, guards for empty/out-of-range/degenerate input,
+progress) and 5 UI probes (toolbar pauses scrolling, tool switching, pointer-drawn mark + undo,
+save sheet with both modes, restore on toggle off).
+
 ## 1.3.0 — 2027-01-01 (`versionCode 9`)
 
 Phase 3 of [`docs/feature-phases.md`](docs/feature-phases.md): reader v2. The biggest visible

@@ -56,7 +56,7 @@ Android variants), Ghostscript (AGPL). Read them to understand behaviour, then c
 | Storage honesty: quota error, memory-fallback notice, `storage.persist()` + real `estimate()` | **shipped 1.1.3** | **1** |
 | Background raster (worker) + doc LRU + persisted thumbnails | **shipped 1.2.0** (legacy big-file glyph remains) | **2** |
 | Continuous vertical scroll, TOC, copy page text, night mode | **shipped 1.3.0** (bookmarks + drag selection remain) | **3** |
-| Highlights/freehand/notes + flatten export, honest signature label | missing (B6, B4a) | **4** |
+| Highlights/freehand + flatten export, honest signature label | **shipped 1.4.0** (text notes still open) | **4** |
 | AcroForm detect + fill + flatten | missing (B5) | **5** |
 | Offline OCR + searchable text layer + OCR-fed search | missing (B7) | **6** |
 | Quality gate: e2e matrix, perf budgets, a11y, docs, final report | partial | **7** |
@@ -131,7 +131,7 @@ same component so nothing else breaks.
 
 ---
 
-### Phase 4 — Annotations (L · ~3 days)
+### Phase 4 — Annotations (L · ~3 days) — **DONE in 1.4.0** *(annotate.test.ts + reader-annotate.test.tsx)*
 
 - B6 highlight / underline / strikeout / freehand ink / text notes, drawn on a canvas overlay with
   undo/redo, saved as **standard PDF annotations** (so Adobe/Xodo show them) plus optional flatten.

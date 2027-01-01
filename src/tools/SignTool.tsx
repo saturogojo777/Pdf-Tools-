@@ -358,6 +358,17 @@ export function SignTool() {
               keyboard is connected.
             </p>
           </div>
+
+          <div
+            className="flex items-start gap-2 rounded-xl border border-warn/25 bg-warn-soft px-3 py-2"
+            data-testid="sign-certificate-note"
+          >
+            <Icon name="shield" size={13} className="mt-[2px] shrink-0 text-warn" />
+            <p className="text-[10.5px] leading-[15px] text-ink">
+              This is a visible signature stamp, not a certificate signature: it shows who signed, but it does not
+              prove the file has not been changed since. Keep the original PDF for anything legal.
+            </p>
+          </div>
         </div>
       )}
 

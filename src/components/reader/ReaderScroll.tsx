@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enqueueRender } from '@/lib/renderQueue';
+import { AnnotationLayer } from '@/components/reader/AnnotationLayer';
+import type { Annotation, AnnotationTool } from '@/engine/annotate';
 import { renderPageImageUrl, type PageGeometry } from '@/engine/render';
 import { Skeleton } from '@/components/ui/Controls';
 
@@ -25,6 +27,11 @@ export interface ReaderScrollProps {
   nightMode: boolean;
   onPageChange: (index: number) => void;
   onPageError?: (index: number) => void;
+  /** Annotate mode: the overlay captures pointers and the list stops scrolling. */
+  annotating?: boolean;
+  tool?: AnnotationTool;
+  annotations?: Annotation[];
+  onAddAnnotation?: (annotation: Annotation) => void;
 }
 
 export function ReaderScroll({
@@ -36,6 +43,10 @@ export function ReaderScroll({
   nightMode,
   onPageChange,
   onPageError,
+  annotating = false,
+  tool = 'highlight',
+  annotations = [],
+  onAddAnnotation,
 }: ReaderScrollProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef(new Map<number, HTMLDivElement>());
@@ -119,7 +130,10 @@ export function ReaderScroll({
       onScroll={handleScroll}
       data-testid="reader-page"
       data-scroll-mode="true"
-      className="relative h-full overflow-auto overscroll-contain rounded-2xl bg-viewport"
+      data-annotating={annotating ? 'true' : 'false'}
+      className={`relative h-full overscroll-contain rounded-2xl bg-viewport ${
+        annotating ? 'overflow-hidden' : 'overflow-auto'
+      }`}
     >
       <div className="relative mx-auto" style={{ height: totalHeight, width: pageWidth || '100%' }}>
         {live.map((index) => (
@@ -134,12 +148,21 @@ export function ReaderScroll({
             aria-label={`Page ${index + 1}`}
             aria-current={index === pageIndex ? 'true' : undefined}
           >
-            <PageImage
-              bytes={bytes}
-              pageIndex={index}
-              nightMode={nightMode}
-              onError={() => onPageError?.(index)}
-            />
+            <div className="relative h-full w-full">
+              <PageImage
+                bytes={bytes}
+                pageIndex={index}
+                nightMode={nightMode}
+                onError={() => onPageError?.(index)}
+              />
+              <AnnotationLayer
+                pageIndex={index}
+                annotations={annotations}
+                tool={tool}
+                active={annotating && index === pageIndex}
+                onAdd={(annotation) => onAddAnnotation?.(annotation)}
+              />
+            </div>
           </div>
         ))}
       </div>

@@ -165,7 +165,7 @@ downloads the newest APK directly:
 **<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
 
 The asset is rebuilt on every manual CI run and carries `versionName` from `package.json`
-(currently **1.3.0**, `versionCode 9`). Settings → About shows the exact version + commit, so
+(currently **1.4.0**, `versionCode 10`). Settings → About shows the exact version + commit, so
 you can confirm you are running the newest build. If an older install lingers, uninstall it
 once, then install the fresh APK.
 
