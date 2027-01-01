@@ -4,6 +4,29 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.1.2 — 2027-01-01 (`versionCode 6`)
+
+Fixes for the device report: lag when switching screens/tools, and the app going fully black
+after processing a large document (repro: `English 0386.pdf`, 239 pages / 23.6 MB).
+Full audit: [`docs/bug-hunt-1.1.2.md`](docs/bug-hunt-1.1.2.md).
+
+- **Black screen after big files — fixed at the memory root.** Thumbnails render only when they
+  scroll into view (`IntersectionObserver`), cancel their work on unmount, and return revocable
+  blob URLs instead of base64 strings that lived forever. Every raster is clamped to 2600 px per
+  side and pdf.js pages are cleaned after each render.
+- **A crash can no longer blank the app.** A screen-level error boundary names the failure and
+  offers *Try again* / *Go to Files*, keeping the shell and bottom navigation alive.
+- **Reader opens a 23 MB file without the freeze.** Document facts now come from a pdf.js read that
+  races the old pdf-lib parse, so the first page paints instead of waiting for a full inspection.
+- **Smoother paging and navigation.** Page swaps cross-fade while the previous page stays visible,
+  the selected thumbnail lifts, tool tiles and file rows get press feedback, and the screen exit
+  animation is 120 ms so taps land sooner.
+- **Files screen stops pre-reading huge PDFs** for 40 px previews; the text index repaints progress
+  every 5 pages instead of every page.
+
+Verification: `tsc` clean, **203 tests / 30 files** green (3 new resilience probes), and a new
+120-page engine audit exercising 15 functions (`src/__tests__/engine-scale.test.tsx`).
+
 ## 1.1.1 — 2026-12-31 (`versionCode 5`)
 
 Fixes from auditing the installed 1.1.0 build on a real phone.

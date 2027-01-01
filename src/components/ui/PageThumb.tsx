@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { renderPageThumbnail } from '@/engine/render';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { renderPageThumbnailUrl } from '@/engine/render';
 import { enqueueRender } from '@/lib/renderQueue';
 import { Icon } from './Icon';
 import { Skeleton } from './Controls';
@@ -19,6 +19,8 @@ interface PageThumbProps {
   overlay?: ReactNode;
   className?: string;
   rounded?: string;
+  /** Defer the pdf.js render until the thumbnail scrolls into view (default on). */
+  lazy?: boolean;
 }
 
 /** A real pdf.js thumbnail with shimmer placeholder and graceful failure state. */
@@ -36,26 +38,56 @@ export function PageThumb({
   overlay,
   className = '',
   rounded = 'rounded-xl',
+  lazy = true,
 }: PageThumbProps) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [visible, setVisible] = useState(!lazy);
+  const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!bytes) return;
+    if (!lazy || visible) return;
+    const node = shellRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [lazy, visible]);
+
+  useEffect(() => {
+    if (!bytes || !visible) return;
     let cancelled = false;
+    let objectUrl: string | null = null;
     setSrc(null);
     setFailed(false);
-    enqueueRender(() => renderPageThumbnail(bytes, pageIndex, targetWidth * 2))
+    enqueueRender(() => renderPageThumbnailUrl(bytes, pageIndex, targetWidth * 2))
       .then((url) => {
-        if (!cancelled) setSrc(url);
+        if (cancelled) {
+          if (url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setSrc(url);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
+      if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
     };
-  }, [bytes, pageIndex, targetWidth]);
+  }, [bytes, pageIndex, targetWidth, visible]);
 
   const content = (
     <>
@@ -96,7 +128,7 @@ export function PageThumb({
 
   if (!onPress) {
     return (
-      <div className={shellClass} data-testid={testId} aria-label={label}>
+      <div ref={shellRef} className={shellClass} data-testid={testId} aria-label={label}>
         {content}
       </div>
     );
@@ -104,6 +136,7 @@ export function PageThumb({
 
   return (
     <button
+      ref={shellRef as unknown as React.RefObject<HTMLButtonElement>}
       type="button"
       onClick={onPress}
       data-testid={testId}

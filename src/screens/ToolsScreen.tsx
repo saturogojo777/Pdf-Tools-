@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { pressable } from '@/lib/motion';
 import { useMemo, useState } from 'react';
 import { listContainer, listItem } from '@/lib/motion';
 import { useRouter } from '@/state/router';
@@ -113,8 +114,10 @@ export function ToolsScreen() {
                 >
                   {section.tools.map((tool) => (
                     <motion.div key={tool.id} variants={listItem} className="min-w-0">
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={pressable.whileTap}
+                        transition={pressable.transition}
                         onClick={() => navigate(tool.route)}
                         data-testid={`tool-card-${tool.id}`}
                         aria-label={`Open ${tool.title}. ${tool.description}`}
@@ -137,7 +140,7 @@ export function ToolsScreen() {
                         <span className="flex w-full items-center justify-end text-muted" aria-hidden="true">
                           <Icon name="chevron-right" size={14} />
                         </span>
-                      </button>
+                      </motion.button>
                     </motion.div>
                   ))}
                 </motion.div>

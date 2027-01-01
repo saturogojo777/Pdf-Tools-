@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { inspectPdf, type InspectResult } from '@/engine/inspect';
+import { inspectPdf } from '@/engine/inspect';
+import { inspectDocument, type QuickDocInfo } from '@/engine/render';
 import { describeError } from '@/engine/errors';
-import { getDocumentProxy, renderPageToCanvas } from '@/engine/render';
+import { getDocumentProxy, renderPageImageUrl } from '@/engine/render';
 import { describeSearch, findMatches, type PageText, type SearchOutcome } from '@/engine/textSearch';
 import { layoutTextItems } from '@/engine/textLayout';
 import { enqueueRender } from '@/lib/renderQueue';
@@ -32,7 +33,7 @@ export function ReaderScreen() {
   const toast = useToast();
 
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
-  const [info, setInfo] = useState<InspectResult | null>(null);
+  const [info, setInfo] = useState<QuickDocInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -70,7 +71,9 @@ export function ReaderScreen() {
       }
       setBytes(data);
       try {
-        const inspected = await inspectPdf(data);
+        // Fast path: pdf.js is already needed to paint the page, so read the facts from it.
+        // Slower pdf-lib fallback keeps older/odd files (and the test DOM) working.
+        const inspected = await fastDocInfo(data);
         if (!cancelled) setInfo(inspected);
       } catch (caught) {
         if (!cancelled) setError(describeError(caught).message);
@@ -116,8 +119,8 @@ export function ReaderScreen() {
     for (const file of files) {
       try {
         const data = new Uint8Array(await file.arrayBuffer());
-        const inspected = await inspectPdf(data);
-        const meta = await add({ name: file.name, bytes: data, pageCount: inspected.pageCount });
+        const inspected = data.length > 0 ? await inspectPdf(data) : null;
+        const meta = await add({ name: file.name, bytes: data, pageCount: inspected?.pageCount ?? 1 });
         navigate(`/reader?id=${meta.id}`, { replace: true });
         return;
       } catch (caught) {
@@ -174,7 +177,8 @@ export function ReaderScreen() {
       const total = proxy.numPages;
       for (let index = 0; index < total; index += 1) {
         if (run !== searchRun.current) return;
-        setIndexing({ page: index + 1, total });
+        // Repaint the progress line a few times a second, not once per page.
+        if (index === 0 || index % 5 === 0 || index + 1 === total) setIndexing({ page: index + 1, total });
         const page = await proxy.getPage(index + 1);
         const content = await page.getTextContent();
         const items = content.items.flatMap((item) => {
@@ -504,8 +508,11 @@ export function ReaderScreen() {
             <MetaRow label="Creator" value={info?.metadata.creator ?? 'Not set'} />
             <MetaRow label="Producer" value={info?.metadata.producer ?? 'Not set'} />
             <MetaRow label="Created" value={info?.metadata.creationDate ?? 'Unknown'} />
-            <MetaRow label="Page size" value={info?.pages[0] ? `${Math.round(info.pages[0].width)} × ${Math.round(info.pages[0].height)} pt` : '—'} />
-            <MetaRow label="Rotation" value={info?.pages[0] ? `${info.pages[0].rotation}°` : '—'} />
+            <MetaRow
+              label="Page size"
+              value={info?.firstPage ? `${Math.round(info.firstPage.width)} × ${Math.round(info.firstPage.height)} pt` : '—'}
+            />
+            <MetaRow label="Rotation" value={info?.firstPage ? `${info.firstPage.rotation}°` : '—'} />
             <MetaRow label="Added" value={doc ? formatDate(doc.createdAt) : '—'} />
           </dl>
           <div className="mt-4 pb-2">
@@ -539,6 +546,7 @@ interface ReaderPageAreaProps {
 function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: ReaderPageAreaProps) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
@@ -547,17 +555,28 @@ function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: Re
 
   useEffect(() => {
     let cancelled = false;
-    setSrc(null);
+    let objectUrl: string | null = null;
     setFailed(false);
-    enqueueRender(() => renderPageToCanvas(bytes, pageIndex, { scale: 2, pixelRatio: 1 }))
-      .then((canvas) => {
-        if (!cancelled) setSrc(canvas.toDataURL('image/jpeg', 0.94));
+    setPending(true);
+    enqueueRender(() => renderPageImageUrl(bytes, pageIndex, { scale: 1.8, pixelRatio: 1, quality: 0.9 }))
+      .then((url) => {
+        if (cancelled) {
+          if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setSrc(url);
+        setPending(false);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) {
+          setFailed(true);
+          setPending(false);
+        }
       });
     return () => {
       cancelled = true;
+      if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
     };
   }, [bytes, pageIndex]);
 
@@ -640,11 +659,12 @@ function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: Re
           draggable={false}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           className="max-h-full max-w-full select-none rounded-md bg-white shadow-lift"
           style={{
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
             transition: pinch.current ? 'none' : 'transform 120ms ease-out',
+            opacity: pending ? 0.55 : 1,
           }}
         />
       ) : (
@@ -705,7 +725,11 @@ function PageRail({
             onClick={() => onSelect(index)}
             className="flex shrink-0 flex-col items-center gap-1"
           >
-            <span className={`block w-10 ${index === pageIndex ? 'rounded-lg ring-2 ring-accent' : ''}`}>
+            <span
+              className={`block w-10 transition-transform duration-200 ${
+                index === pageIndex ? 'scale-105 rounded-lg ring-2 ring-accent' : 'scale-100'
+              }`}
+            >
               <PageThumb
                 bytes={bytes}
                 pageIndex={index}
@@ -728,4 +752,33 @@ function PageRail({
       </div>
     </div>
   );
+}
+
+/** Normalises the pdf-lib inspector to the shape the reader renders. */
+function toQuickInfo(result: Awaited<ReturnType<typeof inspectPdf>>): QuickDocInfo {
+  const first = result.pages[0];
+  return {
+    pageCount: result.pageCount,
+    encrypted: result.encrypted,
+    fileSize: result.fileSize,
+    metadata: result.metadata,
+    firstPage: first ? { width: first.width, height: first.height, rotation: first.rotation } : null,
+  };
+}
+
+/**
+ * Reads the document facts with whichever inspector answers first.
+ *
+ * pdf.js is the renderer we need anyway, so it wins on device; the pdf-lib inspector is the
+ * safety net for odd files (and the test DOM, where the worker never starts). Neither one can
+ * stall the screen: the faster promise is used and a rejection falls back to the other.
+ */
+async function fastDocInfo(data: Uint8Array): Promise<QuickDocInfo> {
+  const viaPdfJs = inspectDocument(data);
+  const viaPdfLib = inspectPdf(data).then(toQuickInfo);
+  try {
+    return await Promise.race([viaPdfJs, viaPdfLib]);
+  } catch {
+    return viaPdfLib;
+  }
 }

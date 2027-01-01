@@ -26,6 +26,7 @@ import { MetadataTool } from '@/tools/MetadataTool';
 import { CompareTool } from '@/tools/CompareTool';
 import { toolById } from '@/tools/registry';
 import { Button } from '@/components/ui/Button';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 const NAV_ROUTES = new Set(['/', '/tools', '/files', '/settings']);
 
@@ -89,7 +90,7 @@ function ScreenRouter() {
 }
 
 function Shell() {
-  const { path } = useRouter();
+  const { path, navigate } = useRouter();
   const isTool = path.startsWith('/tool/');
   const showNav = NAV_ROUTES.has(path) || (!isTool && path !== '/reader');
 
@@ -105,7 +106,9 @@ function Shell() {
           className="min-h-full"
           data-testid={`screen-${path === '/' ? 'home' : path.replace(/^\//, '').replace(/\//g, '-')}`}
         >
-          <ScreenRouter />
+          <ErrorBoundary onHome={() => navigate('/files')}>
+            <ScreenRouter />
+          </ErrorBoundary>
         </motion.div>
       </AnimatePresence>
     </AppShell>

@@ -19,7 +19,7 @@ export const EASE_STUDIO = [0.22, 1, 0.36, 1] as const;
 export const screenVariants: Variants = {
   initial: { opacity: 0, x: 22 },
   animate: { opacity: 1, x: 0, transition: { duration: 0.26, ease: EASE_STUDIO } },
-  exit: { opacity: 0, x: -14, transition: { duration: 0.18, ease: 'easeIn' } },
+  exit: { opacity: 0, x: -10, transition: { duration: 0.12, ease: 'easeIn' } },
 };
 
 export const listContainer: Variants = {
@@ -47,4 +47,11 @@ export const overlayVariants: Variants = {
 export const checkVariants: Variants = {
   initial: { scale: 0.6, opacity: 0 },
   animate: { scale: 1, opacity: 1, transition: { type: 'spring', stiffness: 420, damping: 22, delay: 0.05 } },
+};
+
+/** Content that swaps in place (pages, search results, filter changes). */
+export const contentSwap: Variants = {
+  initial: { opacity: 0, y: 6 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.22, ease: EASE_STUDIO } },
+  exit: { opacity: 0, y: -4, transition: { duration: 0.14, ease: 'easeIn' } },
 };

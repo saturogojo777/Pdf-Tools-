@@ -115,16 +115,25 @@ function desaturateCanvas(canvas: HTMLCanvasElement): void {
 }
 
 /** Renders a page onto a canvas sized to the requested scale. */
+/**
+ * Hard ceiling for any rasterised page, in device pixels per side.
+ * A 23 MB A3-ish drawing at 2x used to allocate ~40 MB per canvas; several of those at once
+ * (thumbnail grid + reader page + export) is what killed the WebView on device.
+ */
+export const MAX_RENDER_SIDE = 2600;
+
 export async function renderPageToCanvas(
   bytes: ByteArray,
   pageIndex: number,
   options: RenderPageOptions = {},
 ): Promise<HTMLCanvasElement> {
-  const scale = options.scale ?? 1.4;
-  const pixelRatio = options.pixelRatio ?? 1;
+  const requested = (options.scale ?? 1.4) * (options.pixelRatio ?? 1);
   const doc = await getDocumentProxy(bytes);
   const page = await doc.getPage(pageIndex + 1);
-  const viewport = page.getViewport({ scale: scale * pixelRatio });
+  const base = page.getViewport({ scale: 1 });
+  const longest = Math.max(base.width, base.height) || 1;
+  const scale = Math.min(requested, MAX_RENDER_SIDE / longest);
+  const viewport = page.getViewport({ scale });
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.ceil(viewport.width));
@@ -135,7 +144,13 @@ export async function renderPageToCanvas(
   context.fillStyle = options.background ?? '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  await page.render({ canvasContext: context, viewport }).promise;
+  try {
+    await page.render({ canvasContext: context, viewport }).promise;
+  } finally {
+    // pdf.js keeps decoded fonts/images on the page object for a re-render we never do here.
+    // Releasing them is the difference between a flat and a growing memory profile on long files.
+    page.cleanup();
+  }
   if (options.grayscale) desaturateCanvas(canvas);
   return canvas;
 }
@@ -160,6 +175,64 @@ export async function canvasToRaster(
     width: canvas.width,
     height: canvas.height,
   };
+}
+
+/**
+ * Renders a page and returns a revocable object URL.
+ * Data URLs were used before: they stayed in memory forever and a page grid of a 239-page
+ * document was enough to push the WebView into an out-of-memory kill (the black screen).
+ */
+export async function renderPageThumbnailUrl(
+  bytes: ByteArray,
+  pageIndex: number,
+  targetWidth = 150,
+): Promise<string> {
+  const doc = await getDocumentProxy(bytes);
+  const page = await doc.getPage(pageIndex + 1);
+  const base = page.getViewport({ scale: 1 });
+  const scale = Math.max(0.12, Math.min(2, targetWidth / base.width));
+  const canvas = await renderPageToCanvas(bytes, pageIndex, { scale });
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, 'image/jpeg', 0.7);
+  });
+  // Free the backing store immediately; the blob owns the pixels from here.
+  canvas.width = 0;
+  canvas.height = 0;
+  if (!blob) throw new Error('Could not encode the page thumbnail');
+  // jsdom and some older WebViews have no object URLs; fall back to a data URL there.
+  if (typeof URL.createObjectURL !== 'function') {
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Could not read the page thumbnail'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  return URL.createObjectURL(blob);
+}
+
+/** Renders a page as a revocable image URL for the reader canvas. */
+export async function renderPageImageUrl(
+  bytes: ByteArray,
+  pageIndex: number,
+  options: RenderPageOptions & { quality?: number } = {},
+): Promise<string> {
+  const canvas = await renderPageToCanvas(bytes, pageIndex, options);
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, 'image/jpeg', options.quality ?? 0.9);
+  });
+  canvas.width = 0;
+  canvas.height = 0;
+  if (!blob) throw new Error('Could not encode the page');
+  if (typeof URL.createObjectURL !== 'function') {
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Could not read the page'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  return URL.createObjectURL(blob);
 }
 
 /** Renders a page and returns a thumbnail data URL. */
@@ -221,4 +294,82 @@ export async function readPdfJsMetadata(bytes: ByteArray): Promise<PdfJsMetadata
     creationDate: str(info.CreationDate),
     keywords: str(info.Keywords),
   };
+}
+
+export interface QuickDocInfo {
+  pageCount: number;
+  encrypted: boolean;
+  fileSize: number;
+  metadata: {
+    title?: string;
+    author?: string;
+    subject?: string;
+    keywords?: string;
+    creator?: string;
+    producer?: string;
+    creationDate?: string;
+    modificationDate?: string;
+  };
+  firstPage: { width: number; height: number; rotation: number } | null;
+}
+
+const pdfDate = (raw: unknown): string | undefined => {
+  if (typeof raw !== 'string' || raw.length === 0) return undefined;
+  const digits = raw.replace(/^D:/, '');
+  const match = digits.match(/^(\d{4})(\d{2})?(\d{2})?/);
+  if (!match) return raw;
+  const [, year, month, day] = match;
+  return [year, month ?? '01', day ?? '01'].join('-');
+};
+
+/**
+ * Opens a document with pdf.js only — the renderer we need anyway.
+ *
+ * The reader used to run a full pdf-lib parse (`inspectPdf`) before showing anything, which on a
+ * 23 MB / 239-page file froze the tap for seconds and was the main source of "lag then it goes
+ * black". This returns the same facts (pages, size, encryption, metadata, page 1 geometry) from a
+ * single pdf.js document that the page canvas reuses.
+ */
+export async function inspectDocument(bytes: ByteArray): Promise<QuickDocInfo> {
+  const fileSize = bytes.length;
+  try {
+    const doc = await getDocumentProxy(bytes);
+    const pageCount = doc.numPages;
+    const meta = await doc.getMetadata().catch(() => null);
+    const raw = (meta?.info ?? {}) as Record<string, unknown>;
+    const text = (key: string): string | undefined => {
+      const value = raw[key];
+      return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
+    };
+    let firstPage: QuickDocInfo['firstPage'] = null;
+    try {
+      const page = await doc.getPage(1);
+      const viewport = page.getViewport({ scale: 1 });
+      firstPage = { width: viewport.width, height: viewport.height, rotation: viewport.rotation };
+    } catch {
+      /* a document with no readable first page is still a document */
+    }
+    return {
+      pageCount,
+      encrypted: false,
+      fileSize,
+      metadata: {
+        title: text('Title'),
+        author: text('Author'),
+        subject: text('Subject'),
+        keywords: text('Keywords'),
+        creator: text('Creator'),
+        producer: text('Producer'),
+        creationDate: pdfDate(raw.CreationDate),
+        modificationDate: pdfDate(raw.ModDate),
+      },
+      firstPage,
+    };
+  } catch (error) {
+    // pdf.js signals password protection with a named exception instead of parsing the file twice.
+    if ((error as { name?: string } | null)?.name === 'PasswordException') {
+      return { pageCount: 0, encrypted: true, fileSize, metadata: {}, firstPage: null };
+    }
+    throw error;
+  }
 }

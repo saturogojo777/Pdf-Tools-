@@ -405,8 +405,12 @@ interface LibraryFileRowProps {
  */
 function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProps) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  // Reading 20+ MB out of IndexedDB to draw a 40px preview is what made opening Files feel
+  // stuck on big documents; those rows keep the glyph instead.
+  const tooLargeForThumb = doc.size > 8 * 1024 * 1024;
 
   useEffect(() => {
+    if (tooLargeForThumb) return;
     let alive = true;
     void readBytes(doc.id)
       .then((value) => {
@@ -418,7 +422,7 @@ function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProp
     return () => {
       alive = false;
     };
-  }, [doc.id, readBytes]);
+  }, [doc.id, readBytes, tooLargeForThumb]);
 
   const shortId = doc.id.slice(0, 6);
 
