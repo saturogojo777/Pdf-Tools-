@@ -20,6 +20,9 @@ import type { StoredDocumentMeta } from '@/lib/fileStore';
 
 const STORAGE_CAP = 200 * 1024 * 1024;
 
+/** Real device quota when Android reports it, otherwise the app's own budget. */
+const storageLimit = (quota: number | null) => (quota && quota > 0 ? quota : STORAGE_CAP);
+
 type Sort = 'newest' | 'name' | 'size';
 
 const SORT_LABEL: Record<Sort, string> = {
@@ -40,7 +43,7 @@ const NEXT_SORT: Record<Sort, Sort> = {
  * and a pinned import action in the thumb zone.
  */
 export function FilesScreen() {
-  const { documents, totalBytes, add, remove, loading, readBytes } = useLibrary();
+  const { documents, totalBytes, add, remove, loading, readBytes, storage } = useLibrary();
   const { navigate } = useRouter();
   const toast = useToast();
   const [filter, setFilter] = useState<'all' | 'outputs'>('all');
@@ -105,7 +108,8 @@ export function FilesScreen() {
     }
   };
 
-  const usagePercent = Math.min(100, (totalBytes / STORAGE_CAP) * 100);
+  const limit = storageLimit(storage.quota);
+  const usagePercent = Math.min(100, (totalBytes / limit) * 100);
 
   // Day-grouped so long lists stay scannable even before search is used.
   const groups = useMemo(() => {
@@ -163,7 +167,7 @@ export function FilesScreen() {
           <div className="flex items-baseline justify-between">
             <p className="text-[11px] font-medium text-muted">On-device storage</p>
             <p className="tnum text-[11px] text-muted">
-              {formatBytes(totalBytes)} of {formatBytes(STORAGE_CAP)}
+              {formatBytes(totalBytes)} of {formatBytes(limit)}
             </p>
           </div>
           <div
@@ -223,12 +227,27 @@ export function FilesScreen() {
       </header>
 
       <div className="px-4 pt-3">
+        {storage.mode === 'memory' ? (
+          <div className="mb-2.5">
+            <StatusStrip
+              tone="warn"
+              icon="warning"
+              title="Files are session-only"
+              detail={
+                storage.fallbackReason === 'unavailable'
+                  ? 'This WebView has no on-device database, so imports live in memory and disappear when PageForge closes.'
+                  : 'Android blocked on-device storage for PageForge, so imports live in memory and disappear when the app closes.'
+              }
+              testId="files-storage-memory"
+            />
+          </div>
+        ) : null}
         {usagePercent >= 80 && !warningDismissed ? (
           <div className="mb-2.5">
             <StatusStrip
               tone="warn"
               title="Storage almost full"
-              detail={`${formatBytes(totalBytes)} of ${formatBytes(STORAGE_CAP)} used. Delete old files to keep room for new exports.`}
+              detail={`${formatBytes(totalBytes)} of ${formatBytes(limit)} used. Delete old files to keep room for new exports.`}
               onDismiss={() => setWarningDismissed(true)}
               testId="files-storage-warning"
             />

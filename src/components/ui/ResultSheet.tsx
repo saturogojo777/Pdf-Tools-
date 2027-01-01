@@ -52,6 +52,8 @@ export function ResultSheet({
     try {
       await action();
       if (kind === 'save') setSaved(true);
+    } catch {
+      /* the action already reported itself to the user (toast); keep the sheet usable */
     } finally {
       setBusy(null);
     }

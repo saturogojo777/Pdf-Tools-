@@ -4,9 +4,24 @@ import {
   deleteDocument,
   getDocumentBytes,
   listDocuments,
+  requestPersistentStorage,
   saveDocument,
+  storageEstimate,
+  storageFallbackReason,
+  storageMode,
   type StoredDocumentMeta,
 } from '@/lib/fileStore';
+
+export interface LibraryStorageState {
+  /** 'memory' means files live in RAM for this session — the user must be told. */
+  mode: 'persistent' | 'memory';
+  fallbackReason: 'unavailable' | 'blocked' | null;
+  /** Real numbers from navigator.storage.estimate(); null when the platform can't report. */
+  usage: number | null;
+  quota: number | null;
+  /** False when Android still treats this origin's data as evictable cache. */
+  persistent: boolean;
+}
 
 interface LibraryContextValue {
   documents: StoredDocumentMeta[];
@@ -23,6 +38,8 @@ interface LibraryContextValue {
   clear: () => Promise<void>;
   readBytes: (id: string) => Promise<Uint8Array | null>;
   refresh: () => Promise<void>;
+  storage: LibraryStorageState;
+  refreshStorage: () => Promise<void>;
 }
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
@@ -30,6 +47,13 @@ const LibraryContext = createContext<LibraryContextValue | null>(null);
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const [documents, setDocuments] = useState<StoredDocumentMeta[]>([]);
   const [loading, setLoading] = useState(true);
+  const [storage, setStorage] = useState<LibraryStorageState>({
+    mode: storageMode(),
+    fallbackReason: storageFallbackReason(),
+    usage: null,
+    quota: null,
+    persistent: false,
+  });
 
   const refresh = useCallback(async () => {
     const docs = await listDocuments();
@@ -37,9 +61,25 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  const refreshStorage = useCallback(async () => {
+    const estimate = await storageEstimate();
+    setStorage((current) => ({
+      mode: storageMode(),
+      fallbackReason: storageFallbackReason(),
+      usage: estimate?.usage ?? null,
+      quota: estimate?.quota ?? null,
+      persistent: current.persistent,
+    }));
+  }, []);
+
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    // Ask Android once to keep this origin's data out of the evictable cache bucket.
+    void requestPersistentStorage().then((persistent) => {
+      setStorage((current) => ({ ...current, persistent, mode: storageMode(), fallbackReason: storageFallbackReason() }));
+      void refreshStorage();
+    });
+  }, [refresh, refreshStorage]);
 
   const add = useCallback<LibraryContextValue['add']>(
     async (input) => {
@@ -51,9 +91,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         mimeType: input.mimeType,
       });
       await refresh();
+      void refreshStorage();
+      // StorageQuotaError propagates on purpose: tools show the STORAGE_FULL copy instead of
+      // pretending the export succeeded.
       return meta;
     },
-    [refresh],
+    [refresh, refreshStorage],
   );
 
   const remove = useCallback(
@@ -67,15 +110,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(async () => {
     await clearDocuments();
     await refresh();
-  }, [refresh]);
+    void refreshStorage();
+  }, [refresh, refreshStorage]);
 
   const readBytes = useCallback((id: string) => getDocumentBytes(id), []);
 
   const totalBytes = useMemo(() => documents.reduce((total, doc) => total + doc.size, 0), [documents]);
 
   const value = useMemo<LibraryContextValue>(
-    () => ({ documents, loading, totalBytes, add, remove, clear, readBytes, refresh }),
-    [documents, loading, totalBytes, add, remove, clear, readBytes, refresh],
+    () => ({ documents, loading, totalBytes, add, remove, clear, readBytes, refresh, storage, refreshStorage }),
+    [documents, loading, totalBytes, add, remove, clear, readBytes, refresh, storage, refreshStorage],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

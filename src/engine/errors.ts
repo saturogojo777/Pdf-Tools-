@@ -20,6 +20,7 @@ export type PdfErrorCode =
   | 'UNSUPPORTED_IMAGE'
   | 'ALREADY_UNENCRYPTED'
   | 'NOT_ENCRYPTED'
+  | 'STORAGE_FULL'
   | 'INTERNAL';
 
 interface ErrorCopy {
@@ -92,6 +93,11 @@ const COPY: Record<PdfErrorCode, ErrorCopy> = {
     title: 'No protection found',
     message: 'This file is not encrypted, so there is no password to remove.',
   },
+  STORAGE_FULL: {
+    title: 'Phone storage is full',
+    message:
+      'PageForge could not save the result on this device. Delete a PDF from Files (or clear the library) and run it again — your original file was not changed.',
+  },
   INTERNAL: {
     title: 'Something went wrong',
     message: 'The operation stopped before touching your original file. Please try again.',
@@ -122,6 +128,10 @@ export function describeError(error: unknown): ErrorCopy & { code: PdfErrorCode 
     return { ...error.copy, code: error.code };
   }
   const raw = error instanceof Error ? error.message : String(error);
+  const name = (error as { name?: string } | null)?.name ?? '';
+  if (name === 'StorageQuotaError' || /quota|storage full|no space left/i.test(`${name} ${raw}`)) {
+    return { ...COPY.STORAGE_FULL, code: 'STORAGE_FULL' };
+  }
   if (/en(m|c)rypted|password/i.test(raw)) {
     return { ...COPY.WRONG_PASSWORD, code: 'WRONG_PASSWORD' };
   }

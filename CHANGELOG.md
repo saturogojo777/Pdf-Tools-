@@ -4,6 +4,27 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.1.3 — 2027-01-01 (`versionCode 7`)
+
+Phase 1 of [`docs/feature-phases.md`](docs/feature-phases.md): storage honesty. The last places
+where a saved file could vanish without the app saying anything.
+
+- **A full disk is now an error, not a silent demotion.** `saveDocument()` no longer falls back to
+  RAM when the write fails with `QuotaExceededError`; it throws `StorageQuotaError`, which the app
+  maps to a real message — *"Phone storage is full… delete a PDF from Files and run it again"* — in
+  the result sheet's save action and the preview action.
+- **Session-only mode is labelled.** When the WebView profile has no IndexedDB (or Android blocks
+  it), Files shows a "Files are session-only" strip and Settings shows a storage card saying the same,
+  instead of letting imports look permanent.
+- **Android is asked to keep the data.** `navigator.storage.persist()` is requested once on launch;
+  Settings reports whether persistent storage was granted.
+- **The storage meter is real.** Settings and Files now read `navigator.storage.estimate()`
+  (usage + quota) and only fall back to the 200 MB app budget when the platform cannot report one.
+- Result sheets no longer produce an unhandled rejection if saving fails.
+
+Verification: `tsc` clean, **212 tests / 32 files** green, including new probes for quota
+classification, memory fallback labelling, the real-quota meter, and the missing-estimate path.
+
 ## 1.1.2 — 2027-01-01 (`versionCode 6`)
 
 Fixes for the device report: lag when switching screens/tools, and the app going fully black

@@ -14,6 +14,9 @@ const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '
 const COMMIT_SHA = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'local';
 const STORAGE_CAP = 200 * 1024 * 1024;
 
+/** Real device quota when Android reports it, otherwise the app's own budget. */
+const storageLimit = (quota: number | null) => (quota && quota > 0 ? quota : STORAGE_CAP);
+
 const THEME_META: Record<ThemeMode, { label: string; caption: string }> = {
   dark: { label: 'Obsidian', caption: 'Dark, low glare' },
   light: { label: 'Paper', caption: 'Bright, high contrast' },
@@ -33,7 +36,7 @@ const PRIVACY: { icon: IconName; title: string; body: string; tint: string }[] =
  */
 export function SettingsScreen() {
   const { theme, motion: motionMode, setTheme, setMotion, reducedMotion } = useTheme();
-  const { documents, totalBytes, clear } = useLibrary();
+  const { documents, totalBytes, clear, storage } = useLibrary();
   const inputBytes = documents.filter((doc) => doc.kind === 'input').reduce((sum, doc) => sum + doc.size, 0);
   const outputBytes = documents.filter((doc) => doc.kind === 'output').reduce((sum, doc) => sum + doc.size, 0);
   const toast = useToast();
@@ -43,7 +46,8 @@ export function SettingsScreen() {
   const [running, setRunning] = useState(false);
   const [liveSteps, setLiveSteps] = useState<SelfTestStep[]>([]);
 
-  const usagePercent = Math.min(100, (totalBytes / STORAGE_CAP) * 100);
+  const limit = storageLimit(storage.quota);
+  const usagePercent = Math.min(100, (totalBytes / limit) * 100);
 
   const startTest = async () => {
     setRunning(true);
@@ -108,12 +112,14 @@ export function SettingsScreen() {
         <section className="rounded-3xl border border-line bg-surface p-3.5" aria-label="Storage">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[13px] font-semibold text-ink">Storage</h2>
-            <p className="tnum text-[11px] text-muted">of {formatBytes(STORAGE_CAP)} budget</p>
+            <p className="tnum text-[11px] text-muted" data-testid="settings-storage-quota">
+              of {formatBytes(limit)} {storage.quota ? 'available' : 'budget'}
+            </p>
           </div>
           <div
             className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line/70"
             role="img"
-            aria-label={`${Math.round(usagePercent)}% of the local storage budget used`}
+            aria-label={`${Math.round(usagePercent)}% of the local storage ${storage.quota ? 'available on this device' : 'budget'} used`}
             data-testid="settings-storage-bar"
           >
             <fm.div
@@ -136,6 +142,21 @@ export function SettingsScreen() {
           <p className="mt-2 text-[10.5px] text-muted">
             {pluralize(documents.length, 'file')} in private app storage · {formatBytes(totalBytes)}
           </p>
+          {storage.mode === 'memory' ? (
+            <p
+              className="mt-2 rounded-xl border border-warn/30 bg-warn-soft px-2.5 py-2 text-[10.5px] font-medium leading-[15px] text-ink"
+              data-testid="settings-storage-memory"
+            >
+              Session only: Android blocked on-device storage, so files vanish when PageForge closes. Free space or clear
+              site data for the app, then reopen it.
+            </p>
+          ) : (
+            <p className="mt-2 text-[10.5px] text-muted" data-testid="settings-storage-persist">
+              {storage.persistent
+                ? 'Android keeps these files permanently (persistent storage granted).'
+                : 'Files stay in the app sandbox until you delete them or Android reclaims space.'}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => setConfirmClear(true)}

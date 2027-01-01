@@ -53,7 +53,7 @@ Android variants), Ghostscript (AGPL). Read them to understand behaviour, then c
 | 15 tools: merge, split, compress, organise, images→PDF, PDF→images, protect, unlock, watermark/page numbers, sign (stamp), text, extract images, repair, metadata, compare | **shipped** | — |
 | Reader: page rail, page grid, cross-page search, zoom/pan, doc details, last-page memory | **shipped** | — |
 | Crash recovery card, lazy/revoked thumbnails, raster cap, page cleanup | **shipped 1.1.2** | — |
-| Storage honesty: quota error, memory-fallback banner, `storage.persist()` + real `estimate()` | missing (A1–A3) | **1** |
+| Storage honesty: quota error, memory-fallback notice, `storage.persist()` + real `estimate()` | **shipped 1.1.3** | **1** |
 | Background raster (worker) + doc LRU + persisted thumbnails | missing (A4, A5, A7, A8) | **2** |
 | Continuous vertical scroll, TOC/bookmarks, text selection+copy, night mode | missing (B1, B2, B3, B8) | **3** |
 | Highlights/freehand/notes + flatten export, honest signature label | missing (B6, B4a) | **4** |
@@ -75,7 +75,7 @@ Every phase follows the same gate — no phase skips it:
 
 ---
 
-### Phase 1 — Storage honesty (S · ~1 day)
+### Phase 1 — Storage honesty (S · ~1 day) — **DONE in 1.1.3** *(storage.test.tsx + storage-ui.test.tsx)*
 
 **Why first**: the only remaining paths where a user's file can disappear without a message.
 

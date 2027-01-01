@@ -4,6 +4,7 @@ import type { ToolOutput } from '@/engine/types';
 import { saveFile, shareFile } from '@/lib/download';
 import { formatBytes } from '@/lib/format';
 import { useLibrary } from '@/state/library';
+import { describeError } from '@/engine/errors';
 import { useRouter } from '@/state/router';
 import { useToast } from '@/state/toast';
 import type { PickedPdf } from '@/hooks/usePdfSelection';
@@ -209,9 +210,15 @@ export function useResultActions() {
               : `${output.fileName} · ${formatBytes(output.size)}`,
           tone: 'success',
         });
-      } catch {
-        toast.push({ title: 'Could not save the file', message: 'Check available storage and try again.', tone: 'error' });
-        throw new Error('save failed');
+      } catch (error) {
+        // A full disk has its own copy and its own fix ("delete a PDF"); anything else keeps the
+        // generic storage hint. Never rethrow into a `void onSave()` handler.
+        const described = describeError(error);
+        toast.push({
+          title: described.code === 'STORAGE_FULL' ? described.title : 'Could not save the file',
+          message: described.code === 'STORAGE_FULL' ? described.message : 'Check available storage and try again.',
+          tone: 'error',
+        });
       } finally {
         setSaving(false);
       }
@@ -240,13 +247,18 @@ export function useResultActions() {
         toast.push({ title: 'Preview unavailable', message: 'Save the archive to inspect the exported images.', tone: 'info' });
         return;
       }
-      const meta = await add({
-        name: output.fileName,
-        bytes: output.bytes,
-        pageCount: output.pageCount,
-        kind: 'output',
-      });
-      navigate(`/reader?id=${meta.id}`);
+      try {
+        const meta = await add({
+          name: output.fileName,
+          bytes: output.bytes,
+          pageCount: output.pageCount,
+          kind: 'output',
+        });
+        navigate(`/reader?id=${meta.id}`);
+      } catch (error) {
+        const described = describeError(error);
+        toast.push({ title: described.title, message: described.message, tone: 'error' });
+      }
     },
     [add, navigate, toast],
   );
