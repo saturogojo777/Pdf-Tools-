@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { condensePdf, type ImageRecoder } from '../condense';
 import { loadPdf } from '../pdfdoc';
 import { makeBrokenPdf, makeImagePdf, makePdf } from './fixtures';
@@ -63,6 +64,30 @@ describe('condensePdf (keep-text compression)', () => {
 
     const flate = await condensePdf(await makeImagePdf({ filter: 'FlateDecode' }), { recode: recoder(512) });
     expect(flate.stats.skippedFormat).toBe(1);
+  });
+
+  it('converts a CMYK JPEG to RGB only when the user allows it', async () => {
+    const bytes = await makeImagePdf({ colorSpace: 'DeviceCMYK', colorBytes: 60 * 1024 });
+
+    const refused = await condensePdf(bytes, { recode: recoder(1024) });
+    expect(refused.stats.skippedColor).toBe(1);
+    expect(refused.stats.shrunk).toBe(0);
+    expect(refused.notes.join(' ')).toMatch(/CMYK\/ICC/);
+
+    const allowed = await condensePdf(bytes, { recode: recoder(1024), allowCmykJpeg: true });
+    expect(allowed.stats.convertedCmyk).toBe(1);
+    expect(allowed.stats.shrunk).toBe(1);
+    expect(allowed.notes.join(' ')).toMatch(/converted to RGB/i);
+
+    const reloaded = await loadPdf(allowed.bytes);
+    const images = reloaded.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter((object): object is PDFRawStream => object instanceof PDFRawStream && String(object.dict.lookup(PDFName.of('Subtype')) ?? '') === '/Image');
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(String(image.dict.lookup(PDFName.of('ColorSpace')) ?? '')).toBe('/DeviceRGB');
+    }
   });
 
   it('says so honestly when a document has no photos at all', async () => {

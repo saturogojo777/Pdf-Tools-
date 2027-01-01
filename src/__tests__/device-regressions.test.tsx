@@ -179,6 +179,14 @@ describe('compress mode guidance', () => {
     fireEvent.click(screen.getByTestId('compress-sample'));
     await waitFor(() => expect(screen.getByTestId('compress-file')).toBeTruthy(), { timeout: 8000 });
     expect(screen.getByTestId('compress-mode-keep-text').getAttribute('aria-selected')).toBe('true');
+    // B9: the CMYK opt-in only exists in keep-text mode and is off unless the user asks.
+    expect(screen.getByTestId('compress-cmyk')).toBeTruthy();
+    expect(screen.getByTestId('compress-cmyk').getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByTestId('compress-cmyk'));
+    expect(screen.getByTestId('compress-cmyk').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByTestId('compress-mode-rasterise'));
+    expect(screen.queryByTestId('compress-cmyk')).toBeNull();
+    fireEvent.click(screen.getByTestId('compress-mode-keep-text'));
     fireEvent.click(screen.getByTestId('compress-run'));
     await waitFor(() => expect(screen.getByTestId('result-sheet')).toBeTruthy(), { timeout: 15000 });
     expect(screen.getByTestId('result-saved').textContent).toBe('No change');

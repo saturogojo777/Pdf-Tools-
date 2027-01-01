@@ -1,7 +1,15 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { COMPRESSION_LEVELS, COMPRESSION_PRESETS, compressPdf, type CompressResult, type CompressionLevel } from '@/engine/compress';
-import { CONDENSE_PRESETS, browserImageRecoder, condensePdf, type CondensePreset, type CondenseResult } from '@/engine/condense';
+import {
+  CONDENSE_PRESETS,
+  browserImageRecoder,
+  browserInflate,
+  browserRawRecoder,
+  condensePdf,
+  type CondensePreset,
+  type CondenseResult,
+} from '@/engine/condense';
 import { getBrowserRasterizer } from '@/engine/render';
 import { formatBytes, pluralize } from '@/lib/format';
 import { usePdfSelection } from '@/hooks/usePdfSelection';
@@ -24,6 +32,9 @@ export function CompressTool() {
   const [mode, setMode] = useState<'keep-text' | 'rasterise'>('keep-text');
   const [condensePreset, setCondensePreset] = useState<CondensePreset>('high');
   const [grayscale, setGrayscale] = useState(false);
+  // Off by default: converting CMYK pages goes through a canvas round-trip, which is usually right
+  // but can shift colours. The user decides, and the result sheet reports how many were converted.
+  const [cmyk, setCmyk] = useState(false);
   const tool = useToolRun<CompressResult>();
   const actions = useResultActions();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -48,6 +59,12 @@ export function CompressTool() {
           maxDimension: preset.maxDimension,
           quality: preset.quality,
           recode: browserImageRecoder,
+          // Lossless (FlateDecode) page bitmaps are what scanned books are actually made of: decode
+          // their own samples and re-encode them, so "keep text" can shrink a scan without touching
+          // a single glyph.
+          inflate: browserInflate,
+          recodeRaw: browserRawRecoder,
+          allowCmykJpeg: cmyk,
           onProgress: report,
           fileName: `pageforge-compressed-${condensePreset}.pdf`,
         });
@@ -139,7 +156,7 @@ export function CompressTool() {
             />
             <p className="mt-2 text-[10.5px] leading-[15px] text-muted">
               {mode === 'keep-text'
-                ? 'Photos inside the PDF are re-encoded smaller and everything else is copied as it is, so the text stays searchable. Scans whose pages are masks or CMYK photos can barely shrink here — Rasterise is the honest choice for those.'
+                ? 'Photos and lossless (FlateDecode) page bitmaps are re-encoded smaller; text, links and vectors are copied as they are, so the file stays searchable. CMYK, ICC and masked images are left untouched — for those, Rasterise is the honest choice.'
                 : 'Every page becomes a JPEG at the level below. Smallest files, but the text stops being selectable.'}
             </p>
           </div>
@@ -251,6 +268,18 @@ export function CompressTool() {
                 label="Grayscale"
                 description="Desaturates every page — smaller still, ideal for proofreading"
                 testId="compress-grayscale"
+              />
+            </div>
+          ) : null}
+
+          {mode === 'keep-text' ? (
+            <div className="rounded-2xl border border-line bg-surface p-3">
+              <Toggle
+                checked={cmyk}
+                onChange={setCmyk}
+                label="Also re-encode CMYK pages"
+                description="Scanned books sometimes store every page as CMYK. Converting them to RGB can shift colours, so it stays off unless you ask for it."
+                testId="compress-cmyk"
               />
             </div>
           ) : null}

@@ -55,7 +55,10 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.6.2 shipped everything above the line.** (1.6.2 is the device-fix release for the four defects the 1.6.1 APK showed on a 347-page scan.) All seven planned phases are done: storage
+**1.1.3 → 1.7.0 shipped everything above the line, plus B9.** (1.6.2 was the device-fix release for
+the four defects the 1.6.1 APK showed on a 347-page scan; 1.7.0 shipped B9 — lossless page images are
+now decoded and re-encoded, so "keep text" can shrink a scan without touching a glyph.) All seven
+planned phases are done: storage
 honesty (1.1.3), performance core (1.2.0), reader v2 (1.3.0), markup + honest signature label (1.4.0),
 forms fill-only (1.5.0), offline OCR (1.6.0) and the quality gate (1.6.1). What is left is the
 backlog below, in the order that buys the most for the effort:
@@ -66,8 +69,10 @@ backlog below, in the order that buys the most for the effort:
    wiring them into every grid is a small, visible speed-up.
 3. **B2 — user bookmarks (M).** The outline/TOC shipped in 1.3.0; personal bookmarks are the other
    half of navigation.
-4. **B9 — downsample embedded images instead of re-rasterising pages (L).** The "proper" compressor:
-   keeps text sharp on scans, which is exactly the case our OCR users have.
+4. ~~**B9 — downsample embedded images instead of re-rasterising pages (L).**~~ **Shipped in 1.7.0:**
+   FlateDecode page bitmaps are decoded (predictors 1/2/10–15), downscaled and re-encoded as JPEG,
+   CMYK is an explicit opt-in, and skip reasons are reported with counts. Optional follow-up: a
+   per-image preview list (option B below) if the counts prove too terse.
 5. **B5 part two — creating form fields in a PDF that has none (M).** Fill-only shipped in 1.5.0.
 6. **B4 — certificate signing (L).** Still deliberately blocked: it needs the user's own certificate
    and a licence-verified library; `@signpdf` has not been verified.

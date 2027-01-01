@@ -189,6 +189,27 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 9 — B9: downsample embedded images (L) — **DONE in 1.7.0**
+
+The "proper" compressor: shrink the bitmaps a scan is made of instead of re-rendering 347 pages.
+
+| Piece | File | What it does |
+|---|---|---|
+| Classification | `src/engine/rawImage.ts` | Accepts `/FlateDecode`, `/DeviceRGB` or `/DeviceGray`, 8 bpc, `Width`/`Height` > 0, no `/SMask`, `/Mask` or `/Decode`; reads `Predictor` from `DecodeParms` |
+| Predictor undo | `undoPredictor` | Predictor 1 (none), 2 (TIFF horizontal), 10–15 (PNG per-row filters 0–4) |
+| Rebuild | `markAsJpeg` + `context.assign` | Sets `Filter=/DCTDecode`, `ColorSpace=/DeviceRGB`, `BitsPerComponent=8`, new `Width`/`Height`, removes `DecodeParms` |
+| Decode / encode | `browserInflate`, `browserRawRecoder` | `DecompressionStream('deflate')` and a canvas JPEG at the preset's quality/max dimension (refuses > 40 MPix) |
+| CMYK | `allowCmykJpeg` + "Also re-encode CMYK pages" toggle | Off by default; when on, the canvas decode produces RGB and the stream is rewritten to `/DeviceRGB`, reported in the notes |
+| Reporting | `summarize` | Skip reasons with counts ("34 CMYK/ICC, 12 masked, 4 tiny") plus a lossless-converted line |
+
+Design options for the screen: **A (shipped)** engine-only with one opt-in toggle and counted skip
+reasons; **B** an image-by-image preview list (size, reason, before/after estimate) shown before the
+run. B is more transparent but needs a second parse pass and a new screen; it remains optional.
+
+Verification: `raw-image.test.ts` (predictor round-trips, refusals, engine rewrite asserted on the
+reopened output), `condense.test.ts` (CMYK opt-in and the untouched-original fallback), and the
+compress UI test that the CMYK switch exists only in keep-text mode.
+
 ### Phase 8 — Device fixes (S · done in 1.6.2)
 
 The 1.6.1 APK was tested on a real phone with a 347-page, 139 MB scan. Four defects showed up that

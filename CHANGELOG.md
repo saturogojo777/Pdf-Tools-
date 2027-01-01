@@ -4,6 +4,37 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.7.0 — 2027-01-01 (`versionCode 15`)
+
+Backlog **B9** — downsample embedded images instead of re-rasterising pages, so "Keep text"
+compression can actually shrink a scanned book while every glyph stays selectable.
+
+- **Lossless page images are decoded and rebuilt.** Scans are usually FlateDecode bitmaps (often with
+  PNG predictors), not JPEGs — which is why keep-text reported 139 MB → 139 MB on a real device.
+  `src/engine/rawImage.ts` classifies the stream, `undoPredictor` handles predictor 1, 2 and 10–15,
+  and `browserRawRecoder` turns the decoded 8-bit samples into a downscaled baseline JPEG. The page
+  content, fonts and vectors are still copied untouched, so search, copy and selection keep working.
+- **Explicit, honest CMYK opt-in.** CMYK pages stay out of the way by default (a canvas round-trip can
+  shift colours). A new "Also re-encode CMYK pages" switch turns them on, and the result notes say
+  "N CMYK images converted to RGB — check the colours once".
+- **Skip reasons are named with counts.** "50 images left as-is (masks, CMYK, vector or already
+  small)" became "50 images left as-is (34 CMYK/ICC, 12 masked, 4 tiny)" so the number explains which
+  lever to pull instead of hiding it.
+- **Refusals are still refusals.** 4-bit samples, inverted /Decode arrays, JPX/CCITT/LZW, /SMask and
+  /Mask images, and platforms without `DecompressionStream` are left byte-identical and counted;
+  the original file is returned untouched when nothing shrinks.
+
+Design options considered for the screen (user delegated the choice, so the recommended one shipped):
+**A** engine-only (this release: decode + rebuild the bitmap, one toggle, notes with counts) versus
+**B** a page-by-page preview list showing each skipped image with its size and reason before running.
+B is more transparent but costs a full parse pass and a new screen; it stays on the backlog as an
+optional follow-up if the counts turn out to be too terse in practice.
+
+Verification: `tsc` clean, **353 tests / 45 files** green, including `raw-image.test.ts` (predictor
+round-trips for every filter type, classification refusals, a full engine pass on a Flate scan that
+reopens the output and asserts `Filter=/DCTDecode`, `Width`/`Height` rewritten, `DecodeParms` gone,
+page count intact) and a CMYK opt-in test that proves the stream stops claiming CMYK.
+
 ## 1.6.2 — 2027-01-01 (`versionCode 14`)
 
 Device round on the 1.6.1 build (347-page, 139 MB scan): the reader could show a page as a broken
