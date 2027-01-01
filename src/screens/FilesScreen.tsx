@@ -5,6 +5,7 @@ import { detectEncryption } from '@/engine/security';
 import { loadPdf } from '@/engine/pdfdoc';
 import { describeError } from '@/engine/errors';
 import { formatBytes, formatDate, pluralize } from '@/lib/format';
+import { captureThumbnail, getThumb } from '@/lib/thumbStore';
 import { listContainer, listItem } from '@/lib/motion';
 import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
@@ -424,16 +425,39 @@ interface LibraryFileRowProps {
  */
 function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProps) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   // Reading 20+ MB out of IndexedDB to draw a 40px preview is what made opening Files feel
-  // stuck on big documents; those rows keep the glyph instead.
-  const tooLargeForThumb = doc.size > 8 * 1024 * 1024;
+  // stuck on big documents; those rows use the persisted thumbnail instead.
+  const tooLargeForThumb = doc.size > 12 * 1024 * 1024;
+
+  // 1) The persisted preview (written at import time) needs no pdf.js and no file read.
+  useEffect(() => {
+    let alive = true;
+    let url: string | null = null;
+    void getThumb(doc.id)
+      .then((thumb) => {
+        if (!alive || !thumb || thumb.forSize !== doc.size) return;
+        url = URL.createObjectURL(new Blob([new Uint8Array(thumb.bytes)], { type: 'image/jpeg' }));
+        setThumbUrl(url);
+      })
+      .catch(() => {
+        /* fall through to the live render */
+      });
+    return () => {
+      alive = false;
+      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+    };
+  }, [doc.id, doc.size]);
 
   useEffect(() => {
-    if (tooLargeForThumb) return;
+    if (tooLargeForThumb || thumbUrl) return;
     let alive = true;
     void readBytes(doc.id)
       .then((value) => {
-        if (alive) setBytes(value);
+        if (!alive || !value) return;
+        setBytes(value);
+        // First visit: remember the preview so the next visit is instant.
+        void captureThumbnail(doc.id, value);
       })
       .catch(() => {
         /* fall back to the glyph */
@@ -441,14 +465,15 @@ function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProp
     return () => {
       alive = false;
     };
-  }, [doc.id, readBytes, tooLargeForThumb]);
+  }, [doc.id, readBytes, tooLargeForThumb, thumbUrl]);
 
   const shortId = doc.id.slice(0, 6);
 
   return (
     <FileRow
       name={doc.name}
-      bytes={bytes}
+      bytes={thumbUrl ? null : bytes}
+      thumbUrl={thumbUrl}
       meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}`}
       icon={doc.kind === 'output' ? 'sparkles' : 'page'}
       badge={

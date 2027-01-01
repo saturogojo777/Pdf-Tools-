@@ -14,9 +14,14 @@ export interface StoredDocumentMeta {
 }
 
 const DB_NAME = 'pageforge';
-const DB_VERSION = 1;
+/**
+ * v2 adds the thumbnail store (see thumbStore.ts). Both modules must request the same
+ * version, otherwise whichever opens second gets a VersionError and silently falls back to RAM.
+ */
+const DB_VERSION = 2;
 const META_STORE = 'documents';
 const BLOB_STORE = 'blobs';
+const THUMB_STORE = 'thumbnails';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 const memoryMeta = new Map<string, StoredDocumentMeta>();
@@ -102,6 +107,9 @@ function openDatabase(): Promise<IDBDatabase> {
         }
         if (!db.objectStoreNames.contains(BLOB_STORE)) {
           db.createObjectStore(BLOB_STORE);
+        }
+        if (!db.objectStoreNames.contains(THUMB_STORE)) {
+          db.createObjectStore(THUMB_STORE);
         }
       };
       request.onsuccess = () => resolve(request.result);

@@ -3,6 +3,7 @@
  * any module on the critical page-manipulation path — it is loaded lazily so the
  * offline engine stays dependency-light and testable.
  */
+import { LruCache } from '@/lib/lru';
 import type { ByteArray, PageRasterizer, RasterOptions, RasterPage } from './types';
 
 type PdfjsModule = typeof import('pdfjs-dist');
@@ -28,7 +29,31 @@ async function getPdfjs(): Promise<PdfjsModule> {
   return pdfjsPromise;
 }
 
-const documentCache = new WeakMap<Uint8Array, Promise<PdfjsDocument>>();
+/**
+ * Open-document budget.
+ *
+ * A WeakMap never released anything while the screen held the bytes, so multi-file flows
+ * (merge, compare, images→PDF, thumbnails) could keep several fully decoded documents alive.
+ * An LRU capped at four keeps the active document pinned in practice and destroys the rest.
+ */
+const DOCUMENT_CACHE_LIMIT = 4;
+const documentCache = new LruCache<ByteArray, Promise<PdfjsDocument>>(DOCUMENT_CACHE_LIMIT, (_key, task) => {
+  void task
+    .then((doc) => doc.destroy())
+    .catch(() => {
+      /* already gone */
+    });
+});
+
+/** Number of documents currently held open (tests assert the cap). */
+export function openDocumentCount(): number {
+  return documentCache.size;
+}
+
+/** Drops every cached document — used when the library is cleared. */
+export function releaseDocuments(): void {
+  documentCache.clear();
+}
 
 /** Loads (and caches) a pdf.js document for a byte array instance. */
 export async function getDocumentProxy(bytes: ByteArray, password?: string): Promise<PdfjsDocument> {
@@ -263,8 +288,15 @@ export const rasterizePage: PageRasterizer = async (
   return canvasToRaster(canvas, options.format, options.quality ?? 0.8);
 };
 
+/**
+ * Rasterizer handed to compression and PDF→images.
+ *
+ * In a WebView with OffscreenCanvas this runs in a worker, so the page never freezes mid-job;
+ * anywhere else it stays the proven main-thread renderer.
+ */
 export async function getBrowserRasterizer(): Promise<PageRasterizer> {
-  return rasterizePage;
+  const { workerRasterizer } = await import('./rasterClient');
+  return workerRasterizer(rasterizePage);
 }
 
 export interface PdfJsMetadata {

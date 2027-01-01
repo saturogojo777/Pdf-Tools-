@@ -7,6 +7,8 @@ interface FileRowProps {
   name: string;
   meta: string;
   bytes?: Uint8Array | null;
+  /** Persisted page-1 preview; when present the row skips pdf.js entirely. */
+  thumbUrl?: string | null;
   icon?: IconName;
   badge?: ReactNode;
   actions?: ReactNode;
@@ -17,10 +19,34 @@ interface FileRowProps {
 }
 
 /** A document row with a real first-page thumbnail (or a fallback glyph). */
-export function FileRow({ name, meta, bytes, icon = 'page', badge, actions, handle, onPress, testId, compact }: FileRowProps) {
+export function FileRow({
+  name,
+  meta,
+  bytes,
+  thumbUrl,
+  icon = 'page',
+  badge,
+  actions,
+  handle,
+  onPress,
+  testId,
+  compact,
+}: FileRowProps) {
   const body = (
     <>
-      {bytes ? (
+      {thumbUrl ? (
+        <div className={`${compact ? 'w-8' : 'w-9'} shrink-0`}>
+          <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-lg border border-line bg-card">
+            <img
+              src={thumbUrl}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-contain"
+              data-testid={`${testId}-thumb-cached`}
+            />
+          </span>
+        </div>
+      ) : bytes ? (
         <div className={`${compact ? 'w-8' : 'w-9'} shrink-0`}>
           <PageThumb bytes={bytes} pageIndex={0} targetWidth={44} rounded="rounded-lg" testId={`${testId}-thumb`} label={`${name} first page`} />
         </div>

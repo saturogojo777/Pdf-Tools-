@@ -54,7 +54,7 @@ Android variants), Ghostscript (AGPL). Read them to understand behaviour, then c
 | Reader: page rail, page grid, cross-page search, zoom/pan, doc details, last-page memory | **shipped** | — |
 | Crash recovery card, lazy/revoked thumbnails, raster cap, page cleanup | **shipped 1.1.2** | — |
 | Storage honesty: quota error, memory-fallback notice, `storage.persist()` + real `estimate()` | **shipped 1.1.3** | **1** |
-| Background raster (worker) + doc LRU + persisted thumbnails | missing (A4, A5, A7, A8) | **2** |
+| Background raster (worker) + doc LRU + persisted thumbnails | **shipped 1.2.0** (legacy big-file glyph remains) | **2** |
 | Continuous vertical scroll, TOC/bookmarks, text selection+copy, night mode | missing (B1, B2, B3, B8) | **3** |
 | Highlights/freehand/notes + flatten export, honest signature label | missing (B6, B4a) | **4** |
 | AcroForm detect + fill + flatten | missing (B5) | **5** |
@@ -94,7 +94,7 @@ missing-IDB run shows the banner in both screens; Settings bar uses the real quo
 
 ---
 
-### Phase 2 — Performance core (L · ~2–3 days)
+### Phase 2 — Performance core (L · ~2–3 days) — **DONE in 1.2.0** *(perf.test.tsx + self-test raster step)*
 
 - A4 **worker raster**: compression and PDF→images rasterise inside a module worker with
   `OffscreenCanvas`; the UI receives `{page, pages}` progress and stays scrollable. Fallback to the

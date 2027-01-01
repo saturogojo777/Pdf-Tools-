@@ -4,6 +4,28 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.2.0 — 2027-01-01 (`versionCode 8`)
+
+Phase 2 of [`docs/feature-phases.md`](docs/feature-phases.md): performance core. No visual
+redesign — the same screens, faster and lighter.
+
+- **Background rendering (A4).** Compression and PDF→images now rasterise inside a module worker
+  with OffscreenCanvas, so the page keeps scrolling and responding during a long job. Everything
+  is guarded: if the WebView has no worker/OffscreenCanvas, or the worker crashes or stalls, the
+  proven main-thread renderer takes over permanently instead of failing the tool. Settings →
+  Self-test gained a *"Render a page off the UI thread"* step that reports which path actually ran.
+- **Document LRU (A5).** Open pdf.js documents are capped at four with true least-recently-used
+  eviction; evicted documents are destroyed instead of lingering with their decoded resources.
+- **Persisted thumbnails (A7).** Importing a file now stores one ~200 px JPEG of page 1 in
+  IndexedDB (schema v2, additive migration). Files paints cached previews without touching pdf.js
+  or reading the document at all, and legacy rows capture their preview on first view.
+- **Large-file previews (A8, mostly).** The old ">8 MB means no preview" rule is gone for anything
+  imported or viewed since 1.2.0; only documents imported before this build *and* larger than
+  12 MB still show the glyph until their first visit.
+
+Verification: `tsc` clean, **221 tests / 33 files** green, including LRU eviction order, thumbnail
+round-trip/delete/clear, and the worker's fallback + permanent-downgrade contract.
+
 ## 1.1.3 — 2027-01-01 (`versionCode 7`)
 
 Phase 1 of [`docs/feature-phases.md`](docs/feature-phases.md): storage honesty. The last places

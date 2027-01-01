@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { captureThumbnail, clearThumbs, deleteThumb } from '@/lib/thumbStore';
 import {
   clearDocuments,
   deleteDocument,
@@ -92,6 +93,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       });
       await refresh();
       void refreshStorage();
+      // Persist a small preview so Files never has to read a 20 MB file for a 40 px row.
+      void captureThumbnail(meta.id, input.bytes);
       // StorageQuotaError propagates on purpose: tools show the STORAGE_FULL copy instead of
       // pretending the export succeeded.
       return meta;
@@ -102,13 +105,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const remove = useCallback(
     async (id: string) => {
       await deleteDocument(id);
+      void deleteThumb(id);
       await refresh();
+      void refreshStorage();
     },
-    [refresh],
+    [refresh, refreshStorage],
   );
 
   const clear = useCallback(async () => {
     await clearDocuments();
+    void clearThumbs();
     await refresh();
     void refreshStorage();
   }, [refresh, refreshStorage]);

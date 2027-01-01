@@ -124,6 +124,21 @@ export async function runSelfTest(onStep?: (step: SelfTestStep) => void): Promis
     return `${canvas.width}×${canvas.height} px canvas`;
   });
 
+  await record('raster', 'Render a page off the UI thread', async () => {
+    if (!sample) throw new Error('No sample available');
+    // Reports which path actually carried the work, so the worker claim is verifiable on device.
+    const [{ getBrowserRasterizer }, { workerRasterSupported }] = await Promise.all([
+      import('@/engine/render'),
+      import('@/engine/rasterClient'),
+    ]);
+    const rasterize = await getBrowserRasterizer();
+    const raster = await rasterize(sample, 0, { scale: 0.6, format: 'jpeg', quality: 0.7 });
+    if (raster.data.byteLength < 256) throw new Error('Empty raster');
+    return `${Math.round(raster.data.byteLength / 1024)} KB · ${
+      workerRasterSupported() ? 'background worker' : 'main thread (worker unavailable)'
+    }`;
+  });
+
   await record('inspect', 'Read metadata + geometry', async () => {
     if (!sample) throw new Error('No sample available');
     const info = await inspectPdf(sample);

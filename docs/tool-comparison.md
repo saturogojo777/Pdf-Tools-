@@ -5,7 +5,7 @@ Sources were cloned to `/tmp` (outside the repo) and read; nothing from those
 repositories was copied into `src/`.
 
 - Date: 2026-12-29
-- Our app: PageForge `1.1.3`, MIT, Capacitor 7 + React + TypeScript, `@cantoo/pdf-lib` + `pdfjs-dist`
+- Our app: PageForge `1.2.0`, MIT, Capacitor 7 + React + TypeScript, `@cantoo/pdf-lib` + `pdfjs-dist`
 - Compared against:
   - **PaperKnife** (closest twin) — AGPL-3.0, React + TS + Capacitor, 58 TS/TSX files, 18 tool components
   - **PaperKnife+** — GPL-3.0, Kotlin/Jetpack Compose rewrite (reference only, different stack)
