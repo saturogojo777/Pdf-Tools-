@@ -16,6 +16,7 @@ export type ToolId =
   | 'metadata'
   | 'compare'
   | 'forms'
+  | 'ocr'
   | 'reader';
 
 export type ToolCategory = 'Arrange' | 'Optimize' | 'Convert' | 'Secure' | 'Review';
@@ -148,6 +149,17 @@ export const TOOLS: ToolDefinition[] = [
     gradient: 'from-[#0EA5E9] to-[#22C55E]',
     keywords: ['text', 'txt', 'copy', 'extract', 'searchable', 'ocr'],
     route: '/tool/pdf-to-text',
+  },
+  {
+    id: 'ocr',
+    title: 'Make It Searchable',
+    short: 'OCR',
+    description: 'Read the words on a scan so search works',
+    icon: 'search',
+    category: 'Convert',
+    gradient: 'from-[#F59E0B] to-[#EF4444]',
+    keywords: ['ocr', 'scan', 'searchable', 'tesseract', 'text', 'urdu', 'arabic', 'photo'],
+    route: '/tool/ocr',
   },
   {
     id: 'extract-images',

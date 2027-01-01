@@ -29,9 +29,9 @@ never run on your phone from here. The fixes are proven by code analysis, 203 te
 
 ## B. Feature gaps vs the apps you compete with
 
-What PageForge has today (verified): 16 tools — merge, split, compress, organise/reorder, images→PDF,
+What PageForge has today (verified): 17 tools — merge, split, compress, organise/reorder, images→PDF,
 PDF→images, protect (password), unlock, watermark/page numbers, sign (image + text stamp), PDF→text,
-extract embedded images, repair, metadata read/write, compare, **fill a form** — plus a reader with continuous scroll, page grid,
+extract embedded images, repair, metadata read/write, compare, fill a form, **make a scan searchable (OCR)** — plus a reader with continuous scroll, page grid,
 search across pages, zoom/pan and document details. All offline, no account, no upload.
 
 | Gap | Competitor that has it | Why it matters | Effort |
@@ -42,7 +42,7 @@ search across pages, zoom/pan and document details. All offline, no account, no 
 | B4 ⚠️ *honest label shipped 1.4.0; certificate signing deliberately deferred — needs the user's own certificate and a verified library* | Adobe, PDF Expert | our "sign" is a visible stamp, flattened into the page — legally weaker than a signed field. Should be labelled honestly in the UI until implemented | **M** (label) / **L** (real signing) |
 | B5 ✅ *fixed 1.5.0 (fill-only; field creation deferred)* | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
 | B6 ✅ *fixed 1.4.0* — highlight + ink, standard PDF annotations or flattened, with undo | Xodo (its strongest area) | markup today is watermark + page numbers only | **L** |
-| B7 **OCR** for scanned files | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them. Needs Tesseract WASM — heavy, must stay offline | **L** |
+| B7 ✅ *fixed 1.6.0* — tesseract.js in-app, eng/urd/ara bundled, invisible text layer + `.txt` export | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them | **L** |
 | B8 ✅ *fixed 1.3.0* — page-only invert, persisted with the scroll preference | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
 | B9 **Downsampling embedded images instead of re-rasterising pages** | the "proper" fix used by good compressors | keeps the text layer sharp while shrinking scans, instead of flattening every page to a JPEG | **L** |
 | B10 **Persisted recent-thumbnail + last-page memory everywhere** (we store last page per doc already) | all | perceived speed | **S** after A7 |

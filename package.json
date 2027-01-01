@@ -1,12 +1,12 @@
 {
   "name": "pageforge",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "description": "PageForge \u2014 offline, privacy-first mobile PDF toolkit",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "dev": "npm run ocr:assets && vite --host 0.0.0.0",
+    "build": "npm run ocr:assets && tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -14,7 +14,8 @@
     "cap:sync": "npm run build && cap sync android",
     "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
     "android:open": "cap open android",
-    "brand:assets": "bash scripts/generate-brand-assets.sh"
+    "brand:assets": "bash scripts/generate-brand-assets.sh",
+    "ocr:assets": "node scripts/sync-ocr-assets.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "2.11.1",
@@ -31,10 +32,16 @@
     "jszip": "3.10.2",
     "pdfjs-dist": "4.10.38",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0",
+    "wasm-feature-detect": "^1.10.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
+    "@tesseract.js-data/ara": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/urd": "^1.0.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.8",

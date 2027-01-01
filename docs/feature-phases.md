@@ -33,7 +33,7 @@ anything with copyleft (MuPDF, PaperKnife, PaperKnife+, Images-to-PDF) — those
 | Reader UX, continuous scroll, text layer, outline/TOC, find | **pdf.js** viewer (`mozilla/pdf.js`, `web/pdf_viewer.js`) | **Apache-2.0** | Patterns + its public API (`getOutline()`, `getTextContent()`, text layer geometry). We already depend on it |
 | Document writing (reorder, watermark, stamps, image embed, metadata, forms objects) | **@cantoo/pdf-lib** (already in use) | **MIT** | Direct use, notice already shipped |
 | Tool behaviour catalogue (what each tool should offer, edge cases, copy) | **Stirling-PDF** | **MIT core, but `engine/`, `frontend/editor/src/proprietary/`, `app/(proprietary|saas)/` are carved out** | **Behaviour reference only.** Directory-level carve-outs make code copying unsafe, so we never paste Stirling code — we match its *feature set* and write our own |
-| OCR | **tesseract.js 7** + `tesseract.js-core` + `tessdata_fast/best_int` | **Apache-2.0** | Real dependency, vendored into the APK for offline use. Budget: core WASM ≈ 1.06 MB + `eng` model ≈ 2.95 MB → ~4.5 MB first use, run in a worker |
+| OCR | **tesseract.js 7** + `tesseract.js-core` 7 + `@tesseract.js-data/{eng,urd,ara}` (`best_int`) | **Apache-2.0** | Real dependency, vendored into the APK for offline use. Measured: 3.9 MB SIMD core + 3.9 MB plain core fallback + 5.6 MB of models = 12.9 MB, run in a worker |
 | Compression that keeps text sharp (downsample images instead of re-rasterising) | **qpdf** / **pdfcpu** / Stirling's compressor notes | Apache-2.0 / Apache-2.0 | Algorithm ideas only (they are not JS) |
 | Repair | **qpdf**, and our existing `repair.ts` behaviour | Apache-2.0 | Ideas; keep our rebuild-and-repair approach |
 | Annotation interaction model (highlight, freehand, shapes, notes) | **Stirling annotate** + **pdf.js annotation layer** | MIT (behaviour) / Apache-2.0 | Our own canvas overlay + pdf-lib writes standard annotations |
@@ -157,7 +157,7 @@ bakes them in; non-form PDFs show the clear empty state.
 
 ---
 
-### Phase 6 — Offline OCR (L · ~3–4 days)
+### Phase 6 — Offline OCR (L · ~3–4 days) — **DONE in 1.6.0** *(eng + urd + ara bundled; Latin-only search layer, stated in the UI)*
 
 - B7 tesseract.js in a worker, language packs vendored in the APK (start `eng`, add `urd/ara/hin` if
   the download size is acceptable), page render at 300 dpi, per-page progress + cancel.

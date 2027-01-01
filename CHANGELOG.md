@@ -4,6 +4,36 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.6.0 — 2027-01-01 (`versionCode 12`)
+
+Phase 6 of [`docs/feature-phases.md`](docs/feature-phases.md): offline OCR. The 17th tool, and the
+first one whose engine (not just its model data) ships inside the APK.
+
+- **Make It Searchable (B7).** tesseract.js runs inside the app on a page rendered at 300 dpi, and
+  the recognised words are written back as a real, invisible text layer — so search, copy and the
+  reader's text extraction work on scans. Nothing is uploaded and no model is downloaded: the WASM
+  core and the `eng`/`urd`/`ara` models are bundled (12.9 MB) and the screen says so.
+- **OCR studio, page by page.** The page grid is the control surface: every page carries its own
+  state (already has text / queued / reading / text found / nothing found), pages that already have a
+  text layer start switched off, and tapping a page includes or excludes it. A live per-page state
+  comes from the engine, not a timer.
+- **Cancel that really stops.** Cancel aborts the run and terminates the tesseract worker; no file is
+  written until every page is read, so a cancelled run leaves nothing behind.
+- **Two outputs from one run.** The searchable PDF, plus a `.txt` export (and a copy-to-clipboard
+  action) with page markers — the plain text keeps everything, including Urdu and Arabic.
+- **Honest about limits, in the UI.** The invisible layer uses a standard PDF font, so it records
+  Latin script only; Urdu/Arabic words are recognised and exported in the `.txt` file, and the screen
+  states that instead of pretending. The cost panel quotes the measured 12.9 MB of bundled engine and
+  the real "a few seconds per page" expectation.
+- **`.txt`/no-text failure is loud.** A run that reads zero words on every page fails with "No readable
+  text found" rather than saving a searchable-looking PDF that is not searchable.
+
+Verification: `tsc` clean, **273 tests / 40 files** green — 12 engine probes (searchable text read
+back out of the saved PDF, per-page summaries, blank pages, cancel, canvas release, error copy) and
+7 UI probes (cost copy, page grid + default exclusion, language chips, run, cancel, failure state).
+The bundled model + WASM core were also run for real in Node against a synthetic bitmap "scan"
+(`HELLO WORLD` recognised, line boxes returned).
+
 ## 1.5.0 — 2027-01-01 (`versionCode 11`)
 
 Phase 5 of [`docs/feature-phases.md`](docs/feature-phases.md): forms, fill-only. The 16th tool.

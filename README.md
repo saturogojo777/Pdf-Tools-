@@ -61,6 +61,8 @@ versus Xodo/Adobe/PDF Expert, then the recommended next three steps:
 | 13 | **Edit Metadata** | Reads and rewrites title, author, subject, keywords and creator, with the changed fields listed before saving |
 | 14 | **Compare PDFs** | Page-by-page size and text diff between two documents, with a per-page verdict |
 | 15 | **Reader / Inspector** | Real pdf.js canvas rendering, pinch/double-tap zoom, page rail + jump grid, in-document text search, metadata (title/author/producer/dates/encryption), and reading progress that resumes where you stopped |
+| 16 | **Fill a Form** | Reads the real AcroForm fields (text, checkbox, dropdown, option list, radio), grouped by page, writes answers into the fields, then optionally flattens or removes them |
+| 17 | **Make It Searchable (OCR)** | tesseract.js runs on device at 300 dpi and writes an invisible text layer into the scan, so search and copy work; per-page states, language chips (English/Urdu/Arabic), cancel, plus a `.txt` export |
 
 Everything is stored locally in IndexedDB (`pageforge` database) plus `localStorage` for the theme/motion preference. No file ever leaves the device.
 
@@ -83,6 +85,7 @@ Everything is stored locally in IndexedDB (`pageforge` database) plus `localStor
 | UI | React 19, TypeScript 5.9, Tailwind 3.4, Framer Motion 12 |
 | PDF write | [`@cantoo/pdf-lib`](https://github.com/cantoo-scribe/pdf-lib) 2.11.1 (MIT fork of pdf-lib with decryption support) |
 | PDF read/render | `pdfjs-dist` 4.10.38 (Apache-2.0), compiled worker bundled as an ES module |
+| OCR | `tesseract.js` 7 + `tesseract.js-core` 7 + `best_int` eng/urd/ara models (Apache-2.0), vendored into the APK and run in a worker |
 | ZIP | `jszip` 3.10.2 (MIT) |
 | Local storage | IndexedDB (`fileStore`), `localStorage` (settings) |
 | Native shell | Capacitor 7 (Android WebView), `@capacitor/filesystem` + `@capacitor/share` for on-device save/share |
@@ -96,6 +99,8 @@ No GPL dependency is present. `npm ls` shows only MIT / Apache-2.0 / BSD licence
 ```bash
 npm install
 npm run dev          # http://0.0.0.0:5173
+# `dev` and `build` first run scripts/sync-ocr-assets.mjs, which copies the 12.9 MB OCR runtime
+# into public/tesseract/ (generated, git-ignored — it is rebuilt from node_modules every time)
 ```
 
 Open the printed URL in a browser and switch the device to a 390 × 844 viewport (or 412 × 915). Both layouts are supported; the app is mobile-first and fills a phone screen edge-to-edge.
@@ -165,7 +170,7 @@ downloads the newest APK directly:
 **<https://github.com/saturogojo777/Pdf-Tools-/releases/download/apk-latest/pageforge-debug.apk>**
 
 The asset is rebuilt on every manual CI run and carries `versionName` from `package.json`
-(currently **1.5.0**, `versionCode 11`). Settings → About shows the exact version + commit, so
+(currently **1.6.0**, `versionCode 12`). Settings → About shows the exact version + commit, so
 you can confirm you are running the newest build. If an older install lingers, uninstall it
 once, then install the fresh APK.
 

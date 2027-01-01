@@ -25,6 +25,7 @@ import { RepairTool } from '@/tools/RepairTool';
 import { MetadataTool } from '@/tools/MetadataTool';
 import { CompareTool } from '@/tools/CompareTool';
 import { FormTool } from '@/tools/FormTool';
+import { OcrTool } from '@/tools/OcrTool';
 import { toolById } from '@/tools/registry';
 import { Button } from '@/components/ui/Button';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -75,6 +76,8 @@ function ScreenRouter() {
           return <CompareTool />;
         case 'forms':
           return <FormTool />;
+        case 'ocr':
+          return <OcrTool />;
         case 'reader':
           return <ReaderScreen />;
       }

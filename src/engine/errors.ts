@@ -22,6 +22,10 @@ export type PdfErrorCode =
   | 'NOT_ENCRYPTED'
   | 'STORAGE_FULL'
   | 'NO_FORM_FIELDS'
+  | 'NO_OCR_TEXT'
+  | 'OCR_CANCELLED'
+  | 'OCR_FAILED'
+  | 'OCR_UNAVAILABLE'
   | 'INTERNAL';
 
 interface ErrorCopy {
@@ -98,6 +102,25 @@ const COPY: Record<PdfErrorCode, ErrorCopy> = {
     title: 'No fillable fields',
     message:
       'This PDF was not built as a form, so there is nothing to type into. Use Sign & Annotate to place text, or ask for a fillable version of the document.',
+  },
+  NO_OCR_TEXT: {
+    title: 'No readable text found',
+    message:
+      'The offline text engine could not read a single word on the pages you chose. A sharper, straighter scan works best — and check that the right language is switched on.',
+  },
+  OCR_CANCELLED: {
+    title: 'OCR stopped',
+    message: 'You stopped the run. No file was created and your original scan is unchanged.',
+  },
+  OCR_FAILED: {
+    title: 'The text engine stopped',
+    message:
+      'OCR could not finish this document on this device. Try fewer pages at a time, close other apps, and run it again.',
+  },
+  OCR_UNAVAILABLE: {
+    title: 'Text engine unavailable',
+    message:
+      'The offline OCR engine could not start. Reinstalling the app restores it — your files were never uploaded or changed.',
   },
   STORAGE_FULL: {
     title: 'Phone storage is full',
