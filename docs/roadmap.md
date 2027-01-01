@@ -55,18 +55,22 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-1. **A1 + A2 + A3 — storage honesty (½–1 day, S).** Quota error copy, memory-fallback banner,
-   `storage.persist()` + real `estimate()` in Settings. These are the only remaining paths where the
-   app can lose a user's file without saying anything. Highest value per hour.
-2. **A4 — worker raster (2–3 days, L).** Move compression and PDF→images to an `OffscreenCanvas`
-   worker with progress messages; fall back to the current path where the WebView lacks it. This
-   retires the last "lag" complaint with proof instead of hope.
-3. **B1 — continuous scroll reader (3–4 days, L).** Virtualised page list, keep 3 bitmaps alive,
-   reuse the existing release logic. This is what makes the app feel like Xodo rather than a viewer
-   with buttons.
+**1.1.3 → 1.6.1 shipped everything above the line.** All seven planned phases are done: storage
+honesty (1.1.3), performance core (1.2.0), reader v2 (1.3.0), markup + honest signature label (1.4.0),
+forms fill-only (1.5.0), offline OCR (1.6.0) and the quality gate (1.6.1). What is left is the
+backlog below, in the order that buys the most for the effort:
 
-If you want visible progress fastest: do **1** and **B8 (night mode)** together, then **A7** — small
-changes, immediately noticeable. If you want the biggest jump: **B1**.
+1. **B3 — drag selection and text notes (M).** We already build a text layer for search and copy;
+   selecting a range with a drag and attaching a note is the missing half of markup.
+2. **B10 — persisted recent thumbnails everywhere (S).** `thumbStore` and the last-page memory exist;
+   wiring them into every grid is a small, visible speed-up.
+3. **B2 — user bookmarks (M).** The outline/TOC shipped in 1.3.0; personal bookmarks are the other
+   half of navigation.
+4. **B9 — downsample embedded images instead of re-rasterising pages (L).** The "proper" compressor:
+   keeps text sharp on scans, which is exactly the case our OCR users have.
+5. **B5 part two — creating form fields in a PDF that has none (M).** Fill-only shipped in 1.5.0.
+6. **B4 — certificate signing (L).** Still deliberately blocked: it needs the user's own certificate
+   and a licence-verified library; `@signpdf` has not been verified.
 
 ---
 
