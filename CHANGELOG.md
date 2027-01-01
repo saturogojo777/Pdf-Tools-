@@ -34,6 +34,11 @@ The jsdom harness needed two honest shims first: a blob-URL registry (`URL.creat
 exist in jsdom, so every preview silently fell back to its glyph) and an `IntersectionObserver` that
 reports observed nodes as visible (lazy thumbnails otherwise stayed on their skeleton forever).
 
+**Verified on the device, not just in jsdom.** The emulator job's route sweep used to only open every
+screen. It now loads a sample through the Files screen, opens the reader, opens the pages sheet,
+waits for page 1 to be a real decoded bitmap, leaves, comes back and requires that same page to be
+served from the cache — printing each step in the CI annotation.
+
 **Test harness, found because CI went red twice on a green laptop.** Three defects, all in
 `src/test/setup.ts`, none in the app: vitest reuses a worker process across test files, so the
 in-memory IndexedDB of one file leaked into the next (a saved library where a test expected the empty

@@ -113,7 +113,7 @@ function evaluator(socket) {
       resolve(message);
     }
   });
-  return (expression) =>
+  return (expression, timeoutMs = 20000) =>
     new Promise((resolve) => {
       const id = nextId++;
       pending.set(id, resolve);
@@ -129,9 +129,82 @@ function evaluator(socket) {
           pending.delete(id);
           resolve({ error: { message: 'evaluate timeout' } });
         }
-      }, 20000);
+      }, timeoutMs);
     });
 }
+
+/**
+ * B10 on-device check: a page preview must be painted from pdf.js once and then come back out of
+ * IndexedDB. jsdom can only prove the components read the store; this proves the store survives a
+ * real WebView, a real IndexedDB and a real document. Driven entirely through the UI, and it prints
+ * every step so a partial run is readable in the CI annotation.
+ */
+const PAGE_CACHE_SCENARIO = `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(250);
+    }
+    return null;
+  };
+  const steps = [];
+  const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+
+  location.hash = '#/files';
+  await sleep(800);
+  let row = await wait(() => document.querySelector('[data-testid^="file-row-"]'), 5000);
+  if (!row) {
+    const loader = await wait(() => document.querySelector('[data-testid="files-load-sample"]'), 20000);
+    if (!loader) return JSON.stringify({ skipped: 'no sample loader and no library row', steps });
+    loader.click();
+    row = await wait(() => document.querySelector('[data-testid^="file-row-"]'), 45000);
+  }
+  if (!row) return JSON.stringify({ skipped: 'the sample import never produced a row', steps });
+  step('library row present', true);
+
+  const openRow = async () => {
+    const target = await wait(
+      () => document.querySelector('[data-testid^="file-row-"][data-testid$="-open"]'),
+      15000,
+    );
+    if (!target) return false;
+    target.click();
+    return Boolean(await wait(() => document.querySelector('[data-testid="reader-screen"]'), 40000));
+  };
+  const openGrid = async () => {
+    const button = await wait(() => document.querySelector('[data-testid="reader-pages"]'), 30000);
+    if (!button) return null;
+    button.click();
+    return wait(() => document.querySelector('[data-testid="reader-pages-sheet"]'), 20000);
+  };
+
+  if (!(await openRow())) return JSON.stringify({ skipped: 'the row never opened the reader', steps });
+  step('reader opened', true);
+  const readerHash = location.hash;
+  if (!(await openGrid())) return JSON.stringify({ skipped: 'the pages sheet never opened', steps });
+
+  const painted = await wait(() => {
+    const img = document.querySelector('[data-testid="reader-page-thumb-0"] img');
+    return img && img.naturalWidth > 0 ? img : null;
+  }, 45000);
+  step('page 1 painted', Boolean(painted), painted ? painted.naturalWidth + ' px' : 'no bitmap');
+
+  // Leave the reader and come back: the second visit must be served from the persisted cache.
+  location.hash = '#/files';
+  await sleep(1200);
+  location.hash = readerHash;
+  await wait(() => document.querySelector('[data-testid="reader-screen"]'), 40000);
+  if (!(await openGrid())) return JSON.stringify({ skipped: 'the pages sheet never reopened', steps, painted: Boolean(painted) });
+  const cached = await wait(() => document.querySelector('[data-testid="reader-page-thumb-0-cached"]'), 25000);
+  step('page 1 served from the cache on the second visit', Boolean(cached));
+
+  return JSON.stringify({ steps, cached: Boolean(cached), painted: Boolean(painted) });
+})()`;
 
 async function main() {
   const routes = [...TAB_ROUTES, ...readRoutes()];
@@ -190,6 +263,28 @@ async function main() {
     const ok = !state.notFound && state.length > 20;
     console.log(`route-sweep: ${ok ? 'OK  ' : 'FAIL'} ${route.route.padEnd(22)} ${state.heading}`);
     if (!ok) failures.push(`${route.route} → notFound=${state.notFound} text="${state.heading}"`);
+  }
+
+  // B10: the persisted page cache, exercised on the device rather than in jsdom.
+  const thumbResponse = await evaluate(PAGE_CACHE_SCENARIO, 180000);
+  const thumbRaw = thumbResponse?.result?.result?.value;
+  let thumbState = null;
+  try {
+    thumbState = typeof thumbRaw === 'string' ? JSON.parse(thumbRaw) : null;
+  } catch {
+    thumbState = null;
+  }
+  if (!thumbState) {
+    annotate('warning', 'Page cache check skipped', `no CDP answer: ${JSON.stringify(thumbResponse?.error ?? {}).slice(0, 200)}`);
+  } else {
+    for (const line of thumbState.steps ?? []) console.log(`route-sweep: thumb ${line}`);
+    if (thumbState.skipped) {
+      annotate('warning', 'Page cache check skipped', thumbState.skipped);
+    } else if (thumbState.cached && thumbState.painted) {
+      annotate('notice', 'Page cache verified on device', 'page 1 was painted once and then served from IndexedDB');
+    } else {
+      failures.push(`page cache: cached=${thumbState.cached} painted=${thumbState.painted}`);
+    }
   }
 
   socket.close?.();

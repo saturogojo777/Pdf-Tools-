@@ -257,8 +257,9 @@ export async function storeFromUrl(docId: string, pageIndex: number, url: string
 }
 
 /**
- * Renders page 1 at THUMB_WIDTH and stores it. Never throws: a failed thumbnail must not
- * break the import that just succeeded.
+ * Renders page 1 at THUMB_WIDTH and stores it, both as the document's cover (`getThumb`) and as
+ * page 0 in the page cache, so the reader opens on an instant first page as well. Never throws: a
+ * failed thumbnail must not break the import that just succeeded.
  */
 export async function captureThumbnail(docId: string, bytes: Uint8Array): Promise<StoredThumb | null> {
   try {
@@ -270,6 +271,8 @@ export async function captureThumbnail(docId: string, bytes: Uint8Array): Promis
       if (data.byteLength === 0) return null;
       const thumb: StoredThumb = { bytes: data, width: THUMB_WIDTH, forSize: bytes.byteLength };
       await putThumb(docId, thumb);
+      // The reader's page grid looks pages up by index; page 0 is the same bitmap, so seed it.
+      await putPageThumb(docId, 0, thumb);
       return thumb;
     } finally {
       if (url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
