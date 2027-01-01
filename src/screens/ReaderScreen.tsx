@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { inspectPdf } from '@/engine/inspect';
+import { getOutline, getPageSizes, getPageTextString, type PageGeometry, type PdfOutlineEntry } from '@/engine/render';
+import { ReaderScroll } from '@/components/reader/ReaderScroll';
 import { inspectDocument, type QuickDocInfo } from '@/engine/render';
 import { describeError } from '@/engine/errors';
 import { getDocumentProxy, renderPageImageUrl } from '@/engine/render';
@@ -14,7 +16,7 @@ import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
 import { useToast } from '@/state/toast';
 import { Button } from '@/components/ui/Button';
-import { EmptyState, Field, Skeleton } from '@/components/ui/Controls';
+import { EmptyState, Field, Skeleton, Toggle } from '@/components/ui/Controls';
 import { FileRow } from '@/components/ui/FileRow';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -22,6 +24,32 @@ import { PageThumb } from '@/components/ui/PageThumb';
 import { Sheet } from '@/components/ui/Sheet';
 import { PdfPicker } from '@/components/PdfPicker';
 import { ScreenHeader } from '@/components/shell/Shell';
+
+const READING_PREFS_KEY = 'pageforge.reader.v2';
+
+interface ReadingPrefs {
+  scroll: boolean;
+  night: boolean;
+}
+
+function readReadingPrefs(): ReadingPrefs {
+  try {
+    const raw = localStorage.getItem(READING_PREFS_KEY);
+    if (!raw) return { scroll: true, night: false };
+    const parsed = JSON.parse(raw) as Partial<ReadingPrefs>;
+    return { scroll: parsed.scroll !== false, night: parsed.night === true };
+  } catch {
+    return { scroll: true, night: false };
+  }
+}
+
+function writeReadingPrefs(prefs: ReadingPrefs): void {
+  try {
+    localStorage.setItem(READING_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* private mode: keep the in-memory value only */
+  }
+}
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -48,6 +76,11 @@ export function ReaderScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchRun = useRef(0);
   const [loadingDoc, setLoadingDoc] = useState(false);
+  const [prefs, setPrefs] = useState<ReadingPrefs>(readReadingPrefs);
+  const [pageSizes, setPageSizes] = useState<PageGeometry[] | null>(null);
+  const [outline, setOutline] = useState<PdfOutlineEntry[] | null>(null);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
 
   const doc = useMemo(() => documents.find((entry) => entry.id === id) ?? null, [documents, id]);
 
@@ -101,6 +134,21 @@ export function ReaderScreen() {
   const pageCount = info?.pageCount ?? doc?.pageCount ?? 0;
 
   useEffect(() => {
+    if (!bytes || !prefs.scroll || pageSizes) return;
+    let cancelled = false;
+    void getPageSizes(bytes)
+      .then((sizes) => {
+        if (!cancelled) setPageSizes(sizes);
+      })
+      .catch(() => {
+        /* the scroll list falls back to an A4 ratio */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bytes, prefs.scroll, pageSizes]);
+
+  useEffect(() => {
     if (!id || pageCount <= 0) return;
     saveProgress(id, pageIndex + 1, pageCount);
   }, [id, pageCount, pageIndex]);
@@ -109,10 +157,53 @@ export function ReaderScreen() {
     setPan({ x: 0, y: 0 });
   }, []);
 
-  const changePage = (next: number) => {
+  const changePage = (next: number, options?: { keepZoom?: boolean }) => {
     setPageIndex(clamp(next, 0, Math.max(0, pageCount - 1)));
-    resetZoom();
+    if (!options?.keepZoom) resetZoom();
     setResumed(false);
+  };
+
+  /** Scroll-driven page changes must not fight the user's zoom. */
+  const handleScrolledPage = useCallback(
+    (next: number) => {
+      setPageIndex(clamp(next, 0, Math.max(0, pageCount - 1)));
+      setResumed(false);
+    },
+    [pageCount],
+  );
+
+  const setReadingPrefs = (patch: Partial<ReadingPrefs>) => {
+    setPrefs((current) => {
+      const next = { ...current, ...patch };
+      writeReadingPrefs(next);
+      return next;
+    });
+  };
+
+  const openToc = () => {
+    setTocOpen(true);
+    if (outline || !bytes) return;
+    void getOutline(bytes)
+      .then(setOutline)
+      .catch(() => setOutline([]));
+  };
+
+  const copyPageText = async () => {
+    if (!bytes) return;
+    setCopying(true);
+    try {
+      const text = await getPageTextString(bytes, pageIndex);
+      if (!text) {
+        toast.push({ title: 'No text on this page', message: 'This page is a scan, so there are no words to copy.', tone: 'info' });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      toast.push({ title: 'Page copied', message: `${text.length} characters from page ${pageIndex + 1}`, tone: 'success' });
+    } catch {
+      toast.push({ title: 'Could not copy', message: 'Clipboard access is unavailable in this WebView.', tone: 'error' });
+    } finally {
+      setCopying(false);
+    }
   };
 
   const addFiles = async (files: File[]) => {
@@ -233,6 +324,13 @@ export function ReaderScreen() {
               }}
             />
             <IconButton
+              icon="list"
+              label="Table of contents"
+              testId="reader-toc"
+              disabled={!bytes}
+              onClick={openToc}
+            />
+            <IconButton
               icon="download"
               label="Save a copy of this PDF"
               testId="reader-save"
@@ -277,10 +375,21 @@ export function ReaderScreen() {
               </div>
             ) : loadingDoc && !bytes ? (
               <Skeleton className="h-full min-h-[320px] rounded-2xl" testId="reader-loading" />
+            ) : bytes && prefs.scroll ? (
+              <ReaderScroll
+                bytes={bytes}
+                pageCount={pageCount}
+                pageSizes={pageSizes}
+                pageIndex={pageIndex}
+                zoom={zoom}
+                nightMode={prefs.night}
+                onPageChange={handleScrolledPage}
+              />
             ) : bytes ? (
               <ReaderPageArea
                 bytes={bytes}
                 pageIndex={pageIndex}
+                nightMode={prefs.night}
                 zoom={zoom}
                 pan={pan}
                 onZoom={(next, nextPan) => {
@@ -362,7 +471,7 @@ export function ReaderScreen() {
               </button>
             </div>
 
-            <div className="mt-1.5 grid grid-cols-4 gap-1 border-t border-line pt-1.5">
+            <div className="mt-1.5 grid grid-cols-5 gap-1 border-t border-line pt-1.5">
               <button
                 type="button"
                 onClick={() => setZoom((value) => clamp(value - 0.5, MIN_ZOOM, MAX_ZOOM))}
@@ -396,6 +505,17 @@ export function ReaderScreen() {
               >
                 <Icon name="organize" size={17} />
                 <span className="text-[10px] font-semibold text-muted">Fit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReadingPrefs({ night: !prefs.night })}
+                aria-pressed={prefs.night}
+                aria-label={prefs.night ? 'Turn night mode off' : 'Turn night mode on'}
+                data-testid="reader-night"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-ink"
+              >
+                <Icon name={prefs.night ? 'sun' : 'moon'} size={17} />
+                <span className="text-[10px] font-semibold text-muted">Night</span>
               </button>
               <button
                 type="button"
@@ -494,6 +614,51 @@ export function ReaderScreen() {
         </div>
       </Sheet>
 
+      <Sheet open={tocOpen} onClose={() => setTocOpen(false)} label="Table of contents" testId="reader-toc-sheet">
+        <div className="px-5 pt-2">
+          <p className="text-title text-ink">Table of contents</p>
+          <p className="mt-0.5 text-meta text-muted">From the PDF outline · tap a chapter to jump</p>
+          {outline === null ? (
+            <div className="mt-3 space-y-2" data-testid="reader-toc-loading">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-3/4" />
+            </div>
+          ) : outline.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-line bg-surface px-3 py-3 text-center" data-testid="reader-toc-empty">
+              <p className="text-[12px] font-medium text-ink">No outline in this PDF</p>
+              <p className="mt-1 text-[11px] text-muted">Use Pages to jump by number, or Search to find text.</p>
+            </div>
+          ) : (
+            <ul className="mt-3 max-h-[52vh] space-y-1 overflow-y-auto" data-testid="reader-toc-list">
+              {outline.map((entry, index) => (
+                <li key={`${entry.title}-${index}`} style={{ paddingLeft: entry.depth * 12 }}>
+                  <button
+                    type="button"
+                    data-testid={`reader-toc-item-${index}`}
+                    disabled={entry.pageIndex === null}
+                    onClick={() => {
+                      if (entry.pageIndex === null) return;
+                      changePage(entry.pageIndex);
+                      setTocOpen(false);
+                    }}
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left disabled:opacity-45"
+                  >
+                    <span className="truncate text-[12.5px] font-medium text-ink">{entry.title}</span>
+                    <span className="tnum shrink-0 text-[10.5px] text-muted">
+                      {entry.pageIndex === null ? '—' : `p${entry.pageIndex + 1}`}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 pb-2">
+            <Button label="Close" variant="secondary" size="md" fullWidth testId="reader-toc-close" onClick={() => setTocOpen(false)} />
+          </div>
+        </div>
+      </Sheet>
+
       <Sheet open={metaOpen} onClose={() => setMetaOpen(false)} label="Document details" testId="reader-meta-sheet">
         <div className="px-5 pt-2">
           <p className="text-title text-ink">Document details</p>
@@ -515,7 +680,26 @@ export function ReaderScreen() {
             <MetaRow label="Rotation" value={info?.firstPage ? `${info.firstPage.rotation}°` : '—'} />
             <MetaRow label="Added" value={doc ? formatDate(doc.createdAt) : '—'} />
           </dl>
-          <div className="mt-4 pb-2">
+          <div className="mt-4 border-t border-line pt-1">
+            <Toggle
+              checked={prefs.scroll}
+              onChange={(next) => setReadingPrefs({ scroll: next })}
+              label="Continuous scroll"
+              description={prefs.scroll ? 'Scroll from page to page like a document.' : 'One page per screen with prev/next.'}
+              testId="reader-scroll-toggle"
+            />
+            <Button
+              label={copying ? 'Copying…' : 'Copy this page’s text'}
+              icon="files"
+              variant="secondary"
+              size="md"
+              fullWidth
+              loading={copying}
+              testId="reader-copy-page"
+              onClick={() => void copyPageText()}
+            />
+          </div>
+          <div className="mt-3 pb-2">
             <Button label="Close" variant="secondary" size="md" fullWidth testId="reader-meta-close" onClick={() => setMetaOpen(false)} />
           </div>
         </div>
@@ -536,6 +720,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 interface ReaderPageAreaProps {
   bytes: Uint8Array;
   pageIndex: number;
+  nightMode: boolean;
   zoom: number;
   pan: { x: number; y: number };
   onZoom: (zoom: number, pan?: { x: number; y: number }) => void;
@@ -543,7 +728,7 @@ interface ReaderPageAreaProps {
 }
 
 /** Real pdf.js page render with two-finger pinch, drag panning and double-tap zoom. */
-function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: ReaderPageAreaProps) {
+function ReaderPageArea({ bytes, pageIndex, nightMode, zoom, pan, onZoom, onResetZoom }: ReaderPageAreaProps) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
@@ -665,6 +850,7 @@ function ReaderPageArea({ bytes, pageIndex, zoom, pan, onZoom, onResetZoom }: Re
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
             transition: pinch.current ? 'none' : 'transform 120ms ease-out',
             opacity: pending ? 0.55 : 1,
+            filter: nightMode ? 'invert(1) hue-rotate(180deg)' : undefined,
           }}
         />
       ) : (

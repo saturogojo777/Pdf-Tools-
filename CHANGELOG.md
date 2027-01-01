@@ -4,6 +4,30 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.3.0 — 2027-01-01 (`versionCode 9`)
+
+Phase 3 of [`docs/feature-phases.md`](docs/feature-phases.md): reader v2. The biggest visible
+change since the redesign.
+
+- **Continuous vertical scroll (B1).** Pages scroll edge to edge like a real document. The list is
+  virtualised: only three page bitmaps exist at any time and each one is released with its object
+  URL as it leaves the window, so a 239-page file scrolls with a flat memory profile. Prev/next, the
+  scrubber, the page grid, the thumbnail rail and search jumps all still work and keep the badge in
+  sync; zoom no longer resets while scrolling.
+- **Table of contents (B2).** A new header action reads the PDF outline (nested, up to 6 levels,
+  capped at 400 entries) and jumps to the target page. PDFs without an outline say so instead of
+  showing an empty list.
+- **Night mode (B8).** A one-tap toggle in the reader bar inverts the page bitmap only (UI keeps its
+  theme) and works in both scroll and single-page mode.
+- **Copy page text (B3, first half).** Document details can copy the current page's text layer to the
+  clipboard, with honest copy for scanned pages ("no text on this page").
+- **One-page mode is preserved.** Document details carries a *Continuous scroll* switch, and the
+  choice is remembered per device (`pageforge.reader.v2`), alongside night mode.
+
+Verification: `tsc` clean, **227 tests / 34 files** green, including new probes for the three-bitmap
+window, prev/next/grid navigation on the scroll surface, persisted night + scroll preferences, and
+the outline sheet's empty state.
+
 ## 1.2.0 — 2027-01-01 (`versionCode 8`)
 
 Phase 2 of [`docs/feature-phases.md`](docs/feature-phases.md): performance core. No visual

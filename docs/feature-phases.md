@@ -55,7 +55,7 @@ Android variants), Ghostscript (AGPL). Read them to understand behaviour, then c
 | Crash recovery card, lazy/revoked thumbnails, raster cap, page cleanup | **shipped 1.1.2** | — |
 | Storage honesty: quota error, memory-fallback notice, `storage.persist()` + real `estimate()` | **shipped 1.1.3** | **1** |
 | Background raster (worker) + doc LRU + persisted thumbnails | **shipped 1.2.0** (legacy big-file glyph remains) | **2** |
-| Continuous vertical scroll, TOC/bookmarks, text selection+copy, night mode | missing (B1, B2, B3, B8) | **3** |
+| Continuous vertical scroll, TOC, copy page text, night mode | **shipped 1.3.0** (bookmarks + drag selection remain) | **3** |
 | Highlights/freehand/notes + flatten export, honest signature label | missing (B6, B4a) | **4** |
 | AcroForm detect + fill + flatten | missing (B5) | **5** |
 | Offline OCR + searchable text layer + OCR-fed search | missing (B7) | **6** |
@@ -113,7 +113,7 @@ thumbnail cache hit/miss test.
 
 ---
 
-### Phase 3 — Reader v2 (L · ~3–4 days) — the biggest visible jump
+### Phase 3 — Reader v2 (L · ~3–4 days) — **DONE in 1.3.0** *(B1 + B2 + B8 + copy-page-text; drag selection follows in Phase 4)*
 
 - B1 **continuous vertical scroll**: virtualised page list, ≤3 page bitmaps alive, scroll position
   restored per document, `IntersectionObserver` renders ahead by one screen.

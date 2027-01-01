@@ -36,14 +36,14 @@ search across pages, zoom/pan and document details. All offline, no account, no 
 
 | Gap | Competitor that has it | Why it matters | Effort |
 |-----|------------------------|----------------|--------|
-| B1 **Continuous vertical scroll** in the reader (we paint one page per screen) | every reader: Xodo, Adobe, PDF Expert, MuPDF | the single biggest "feels like a real PDF app" difference; needs a windowed/virtualised list that keeps only ~3 pages alive (we already release bitmaps, so the foundation is there) | **L** |
-| B2 **Table of contents / outline + bookmarks** | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
-| B3 **Text selection + copy** in the reader | all of the above | students and office users copy quotes; we already build a text layer for search, so a selectable layer is the natural next step | **M** |
+| B1 ✅ *fixed 1.3.0* — continuous, virtualised scroll with a three-bitmap window | every reader: Xodo, Adobe, PDF Expert, MuPDF | the single biggest "feels like a real PDF app" difference; needs a windowed/virtualised list that keeps only ~3 pages alive (we already release bitmaps, so the foundation is there) | **L** |
+| B2 ⚠️ *TOC shipped 1.3.0; user bookmarks still open* | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
+| B3 ⚠️ *copy-page-text shipped 1.3.0; drag selection moves to Phase 4* | all of the above | students and office users copy quotes; we already build a text layer for search, so a selectable layer is the natural next step | **M** |
 | B4 **Real digital signature** (PAdES / certificate) | Adobe, PDF Expert | our "sign" is a visible stamp, flattened into the page — legally weaker than a signed field. Should be labelled honestly in the UI until implemented | **M** (label) / **L** (real signing) |
 | B5 **Fill AcroForm fields** | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
 | B6 **Highlight / freehand annotations** that can be flattened and exported | Xodo (its strongest area) | markup today is watermark + page numbers only | **L** |
 | B7 **OCR** for scanned files | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them. Needs Tesseract WASM — heavy, must stay offline | **L** |
-| B8 **Night / invert mode** while reading | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
+| B8 ✅ *fixed 1.3.0* — page-only invert, persisted with the scroll preference | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
 | B9 **Downsampling embedded images instead of re-rasterising pages** | the "proper" fix used by good compressors | keeps the text layer sharp while shrinking scans, instead of flattening every page to a JPEG | **L** |
 | B10 **Persisted recent-thumbnail + last-page memory everywhere** (we store last page per doc already) | all | perceived speed | **S** after A7 |
 

@@ -405,3 +405,78 @@ export async function inspectDocument(bytes: ByteArray): Promise<QuickDocInfo> {
     throw error;
   }
 }
+
+export interface PageGeometry {
+  width: number;
+  height: number;
+}
+
+/** Page box for every page, in PDF points — the scroll reader needs these to lay out pages. */
+export async function getPageSizes(bytes: ByteArray): Promise<PageGeometry[]> {
+  const doc = await getDocumentProxy(bytes);
+  const sizes: PageGeometry[] = [];
+  for (let index = 0; index < doc.numPages; index += 1) {
+    const page = await doc.getPage(index + 1);
+    const viewport = page.getViewport({ scale: 1 });
+    sizes.push({ width: viewport.width, height: viewport.height });
+    page.cleanup();
+  }
+  return sizes;
+}
+
+export interface PdfOutlineEntry {
+  title: string;
+  /** Zero-based target page, or null when the destination cannot be resolved. */
+  pageIndex: number | null;
+  depth: number;
+}
+
+/** Flattens the PDF outline (table of contents) into a list the reader can render. */
+export async function getOutline(bytes: ByteArray): Promise<PdfOutlineEntry[]> {
+  const doc = await getDocumentProxy(bytes);
+  const raw = await doc.getOutline();
+  if (!raw || raw.length === 0) return [];
+
+  const resolvePage = async (item: { dest?: unknown }): Promise<number | null> => {
+    try {
+      let destination = item.dest;
+      if (typeof destination === 'string') {
+        destination = await doc.getDestination(destination);
+      }
+      if (!Array.isArray(destination) || destination.length === 0) return null;
+      const ref = destination[0] as Parameters<typeof doc.getPageIndex>[0];
+      return await doc.getPageIndex(ref);
+    } catch {
+      return null;
+    }
+  };
+
+  const entries: PdfOutlineEntry[] = [];
+  const walk = async (items: typeof raw, depth: number): Promise<void> => {
+    for (const item of items) {
+      if (item.title && typeof item.title === 'string') {
+        entries.push({ title: item.title.trim(), pageIndex: await resolvePage(item), depth });
+      }
+      const children = (item as { items?: typeof raw }).items;
+      if (children && children.length > 0 && depth < 6) await walk(children, depth + 1);
+    }
+  };
+  await walk(raw, 0);
+  return entries.slice(0, 400);
+}
+
+/** Plain text of one page, for the reader's "copy this page" action. */
+export async function getPageTextString(bytes: ByteArray, pageIndex: number): Promise<string> {
+  const doc = await getDocumentProxy(bytes);
+  const page = await doc.getPage(pageIndex + 1);
+  try {
+    const content = await page.getTextContent();
+    return content.items
+      .map((item) => (typeof (item as { str?: unknown }).str === 'string' ? (item as { str: string }).str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  } finally {
+    page.cleanup();
+  }
+}
