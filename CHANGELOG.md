@@ -32,7 +32,9 @@ Verification: `tsc` clean, **273 tests / 40 files** green — 12 engine probes (
 back out of the saved PDF, per-page summaries, blank pages, cancel, canvas release, error copy) and
 7 UI probes (cost copy, page grid + default exclusion, language chips, run, cancel, failure state).
 The bundled model + WASM core were also run for real in Node against a synthetic bitmap "scan"
-(`HELLO WORLD` recognised, line boxes returned).
+(`HELLO WORLD` recognised, line boxes returned), and the shipped core file was loaded directly to
+confirm it initialises. The one thing this build cannot prove from CI is the first OCR run inside the
+Android WebView — if that fails, the screen says `Text engine unavailable` instead of doing nothing.
 
 ## 1.5.0 — 2027-01-01 (`versionCode 11`)
 
