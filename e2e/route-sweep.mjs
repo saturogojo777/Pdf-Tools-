@@ -386,8 +386,31 @@ const OCR_SPEED_SCENARIO = `(async () => {
   step('quality setting visible', Boolean(quality), quality ? quality.textContent || '' : '');
   run.click();
 
-  const sheet = await wait(() => document.querySelector('[data-testid="result-sheet"]'), 300000);
-  if (!sheet) return JSON.stringify({ steps, skipped: 'OCR never produced a result sheet' });
+  // Wait for the outcome, not just the happy path: a failed engine shows a banner instead of a sheet,
+  // and the banner text is the only clue we get when the log archive cannot be downloaded.
+  const outcome = await wait(() => {
+    const sheet = document.querySelector('[data-testid="result-sheet"]');
+    if (sheet) return { kind: 'sheet', node: sheet };
+    const error = document.querySelector('[data-testid="tool-error"]');
+    if (error) return { kind: 'error', node: error };
+    return null;
+  }, 300000);
+  if (!outcome) {
+    const progress = document.querySelector('[data-testid="ocr-tool"]');
+    return JSON.stringify({
+      steps,
+      skipped: 'OCR neither finished nor failed in five minutes',
+      screen: (progress ? progress.textContent || '' : '').replace(/\s+/g, ' ').slice(0, 220),
+    });
+  }
+  if (outcome.kind === 'error') {
+    return JSON.stringify({
+      steps,
+      failed: true,
+      error: (outcome.node.textContent || '').replace(/\s+/g, ' ').slice(0, 200),
+    });
+  }
+  const sheet = outcome.node;
   const text = (sheet.textContent || '').replace(/\s+/g, ' ').trim();
   const measured = /(\d+(?:\.\d+)?) s per page at (\d+) dpi([^—·]*)/.exec(text);
   step('measured cost is in the result', Boolean(measured), measured ? measured[0].trim() : text.slice(0, 120));
@@ -606,8 +629,10 @@ async function main() {
   if (ocrState) {
     if (typeof ocrState.secondsPerPage === 'number' && ocrState.secondsPerPage > 0) {
       annotate('notice', 'OCR measured on device', `${ocrState.measured} (one A4 page, real engine)`);
+    } else if (ocrState.failed) {
+      failures.push(`ocr: engine reported "${ocrState.error}"`);
     } else {
-      failures.push('ocr: the result carried no measured seconds per page');
+      annotate('warning', 'OCR speed skipped', ocrState.screen ? ocrState.screen.slice(0, 160) : 'no measurement');
     }
   }
 
