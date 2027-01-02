@@ -464,6 +464,7 @@ const ocrSpeedScenario = (qualityId) => `(async () => {
   run.click();
 
   // Sample what the engine says it is doing, so a slow run still tells us which stage it is in.
+  const startedAt = Date.now();
   const trail = [];
   let lastLabel = '';
   for (let tick = 0; tick < 20; tick += 1) {
