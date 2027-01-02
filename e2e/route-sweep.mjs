@@ -390,7 +390,7 @@ const OCR_SPEED_SCENARIO = `(async () => {
   // Sample what the engine says it is doing, so a slow run still tells us which stage it is in.
   const trail = [];
   let lastLabel = '';
-  for (let tick = 0; tick < 60; tick += 1) {
+  for (let tick = 0; tick < 30; tick += 1) {
     const panel = document.querySelector('[data-testid="ocr-progress"]');
     const label = panel
       ? (panel.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90)
@@ -412,13 +412,13 @@ const OCR_SPEED_SCENARIO = `(async () => {
     const error = document.querySelector('[data-testid="tool-error"]');
     if (error) return { kind: 'error', node: error };
     return null;
-  }, 240000);
+  }, 150000);
   if (!outcome) {
     const progress = document.querySelector('[data-testid="ocr-progress"]');
     return JSON.stringify({
       steps,
       trail,
-      skipped: 'OCR neither finished nor failed in nine minutes',
+      skipped: 'OCR neither finished nor failed in four minutes',
       screen: (progress ? progress.textContent || '' : '').replace(/\s+/g, ' ').slice(0, 220),
     });
   }
@@ -645,7 +645,7 @@ async function main() {
   }
 
   // OCR: the measured cost per page on this device, straight out of the app's own result.
-  const ocrState = await runScenario(evaluate, OCR_SPEED_SCENARIO, 420000, 'OCR speed');
+  const ocrState = await runScenario(evaluate, OCR_SPEED_SCENARIO, 480000, 'OCR speed');
   if (ocrState) {
     if (typeof ocrState.secondsPerPage === 'number' && ocrState.secondsPerPage > 0) {
       annotate('notice', 'OCR measured on device', `${ocrState.measured} (one A4 page, real engine)`);

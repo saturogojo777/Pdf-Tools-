@@ -262,7 +262,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-snapshot-save
+          emulator-options: -no-window -gpu swiftshader_indirect -memory 4096 -noaudio -no-boot-anim -camera-back none -no-snapshot -no-snapshot-save
           emulator-boot-timeout: 900
           # The action runs `script` line by line in separate shells, so delegate
           # the whole pipeline to a committed script (keeps state + exit codes).
