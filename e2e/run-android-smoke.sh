@@ -62,6 +62,18 @@ fi
 
 mark "apk $(du -h "$APK" | cut -f1)"
 
+# The OCR runtime ships as APK assets, and a missing model used to be a silent hang inside
+# tesseract. Listing them here makes that class of failure visible in the check-run annotation
+# instead of only in a log nobody can download.
+ASSET_LINES=$(unzip -l "$APK" 2>/dev/null | grep -E 'assets/public/tesseract/' || true)
+ASSET_COUNT=$(printf '%s' "$ASSET_LINES" | grep -c 'traineddata' || true)
+ASSET_SIZES=$(printf '%s' "$ASSET_LINES" | grep 'traineddata' | awk '{printf "%s %s bytes; ", $4, $1}')
+if [ "${ASSET_COUNT:-0}" -ge 3 ]; then
+  echo "::notice title=OCR models in the APK::${ASSET_COUNT} language models packaged — ${ASSET_SIZES}"
+else
+  echo "::warning title=OCR models missing from the APK::only ${ASSET_COUNT:-0} traineddata entries — ${ASSET_SIZES}"
+fi
+
 adb devices -l >> "$STEPS" 2>&1
 SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
 mark "device api=${SDK:-unknown}"

@@ -9,6 +9,7 @@ import Tesseract from 'tesseract.js';
 import { simd } from 'wasm-feature-detect';
 import { PdfToolError } from './errors';
 import { linesFromBlocks, type OcrLang, type OcrPageImage, type OcrPageText } from './ocr';
+import { assertOcrLanguagesAvailable } from './ocrAssetsProbe';
 import { traceOcr } from './ocrTrace';
 
 const ASSET_BASE = `${import.meta.env.BASE_URL}tesseract/`;
@@ -152,7 +153,9 @@ function createLaneWorker(key: string, index: number): Promise<Tesseract.Worker>
       workerPath: `${ASSET_BASE}worker.min.js`,
       corePath: `${ASSET_BASE}core/${core}`,
       langPath: `${ASSET_BASE}lang`,
-      gzip: true,
+      // The models ship uncompressed: see scripts/sync-ocr-assets.mjs for why the .gz names broke
+      // asset loading on Android.
+      gzip: false,
       // The worker script is same-origin; a blob URL would only make CSP stricter for no gain.
       workerBlobURL: false,
       logger: (message: { status?: string; progress?: number }) => {
@@ -192,6 +195,8 @@ export async function recogniseWithTesseract(
   onPageProgress: (fraction: number, label?: string) => void,
 ): Promise<OcrPageText> {
   const key = languages.join('+');
+  // Fail in a sentence if the model is not in this build, instead of hanging inside the worker.
+  await assertOcrLanguagesAvailable(languages);
   const index = await acquireLane(key);
   const lane = lanesFor(key)[index];
   if (lane) lane.sink = onPageProgress;

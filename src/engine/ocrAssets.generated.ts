@@ -9,9 +9,9 @@ export const OCR_ASSET_BYTES = {
   coreSimd: 3899472,
   corePlain: 3896484,
   languages: {
-    eng: 2952873,
-    urd: 1023740,
-    ara: 1661906,
+    eng: 5199098,
+    urd: 1398774,
+    ara: 2495395,
   },
-  total: 13545782,
+  total: 17000530,
 } as const;

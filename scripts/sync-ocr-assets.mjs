@@ -10,9 +10,16 @@
  *   worker.min.js                     tesseract.js worker (Apache-2.0)
  *   core/tesseract-core-simd-lstm.wasm.js   WASM core for phones with WebAssembly SIMD
  *   core/tesseract-core-lstm.wasm.js        plain WASM core fallback
- *   lang/{eng,urd,ara}.traineddata.gz       trained data, integer "best" models
+ *   lang/{eng,urd,ara}.traineddata          trained data, integer "best" models, uncompressed
+ *
+ * The language models ship uncompressed on purpose. AAPT2 unpacks `*.gz` assets while packaging the
+ * APK, so a file named `eng.traineddata.gz` lands in the APK as `eng.traineddata` — the app asked for
+ * the `.gz` name, got a 404 from the WebView's asset loader, and tesseract sat on "loading language
+ * traineddata" forever. The APK stays about the same size because assets are deflated in the archive
+ * whether or not they are already gzipped.
  */
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,8 +57,10 @@ const COPIES = [
       '4.0.0_best_int',
       `${language.code}.traineddata.gz`,
     ),
-    to: join(out, 'lang', `${language.code}.traineddata.gz`),
+    to: join(out, 'lang', `${language.code}.traineddata`),
     key: `lang_${language.code}`,
+    // Unpacked at build time, not on the phone: see the note at the top of this file.
+    gunzip: true,
   })),
 ];
 
@@ -61,12 +70,19 @@ async function sizeOf(path) {
 }
 
 async function main() {
+  // Start clean: a renamed file from an older build (the old *.traineddata.gz) must not survive into
+  // dist and confuse the budget check or, worse, the phone.
+  await rm(join(out, 'lang'), { recursive: true, force: true });
   await mkdir(join(out, 'core'), { recursive: true });
   await mkdir(join(out, 'lang'), { recursive: true });
 
   const sizes = {};
   for (const entry of COPIES) {
-    await copyFile(entry.from, entry.to);
+    if (entry.gunzip) {
+      await writeFile(entry.to, gunzipSync(await readFile(entry.from)));
+    } else {
+      await copyFile(entry.from, entry.to);
+    }
     sizes[entry.key] = await sizeOf(entry.to);
   }
 

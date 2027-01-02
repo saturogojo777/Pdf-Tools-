@@ -200,6 +200,8 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 | Watchdog | `Promise.race` in `ocrTesseract` | 90 s floor, scaled by megapixels; a dead WASM worker fails loudly instead of hanging |
 | Cancel | `raceAbort` in `ocr.ts` | Cancel wins even when the recogniser promise never settles |
 | Progress | `reportProgress` in `ocr.ts` | Deduped by percent, ≤ ~8 updates/s, monotonic — no more full-studio re-render storms |
+| Models | `scripts/sync-ocr-assets.mjs` | Unpacked `.traineddata` (AAPT2 unpacks `*.gz` assets, which made the `.gz` URL 404 on device) |
+| Probe | `src/engine/ocrAssetsProbe.ts` | One HEAD per model before the engine starts; names the missing language |
 | Trace | `src/engine/ocrTrace.ts` | Last 60 stages in `localStorage`; the harness annotates them when the WebView answers again |
 | Lane health | `acquireLane` / `dropLaneWorker` | Bounded lane wait (120 s) and a dropped worker after any failure |
 | UI | `src/tools/OcrTool.tsx` | Fast/Balanced/Sharp chips with the honest pixel note, current dpi shown, measured cost in the result |

@@ -99,7 +99,7 @@ No GPL dependency is present. `npm ls` shows only MIT / Apache-2.0 / BSD licence
 ```bash
 npm install
 npm run dev          # http://0.0.0.0:5173
-# `dev` and `build` first run scripts/sync-ocr-assets.mjs, which copies the 12.9 MB OCR runtime
+# `dev` and `build` first run scripts/sync-ocr-assets.mjs, which copies the 16.2 MB OCR runtime
 # into public/tesseract/ (generated, git-ignored — it is rebuilt from node_modules every time)
 ```
 
@@ -287,7 +287,7 @@ open emulator/artifacts/screenshots/03-result.png
 Verified in this repository:
 
 - `npx tsc --noEmit` — clean.
-- `npm test` — **407 tests passing** across 50 files: engine contracts, per-screen behaviour (home, tools, files, settings, reader, progress), accessibility, back handling and UI→engine flows, using real generated PDFs and a real IndexedDB.
+- `npm test` — **411 tests passing** across 50 files: engine contracts, per-screen behaviour (home, tools, files, settings, reader, progress), accessibility, back handling and UI→engine flows, using real generated PDFs and a real IndexedDB.
 - `npm run build` — production bundle builds successfully; pdf.js worker ships as its own chunk and standard fonts are copied to `dist/pdfjs/standard_fonts/`.
 - Mobile web preview served at 390 × 844 and 412 × 915: routes, bottom nav, tool flows, result sheet, light/dark themes.
 - **GitHub Actions, green end to end** (push + manual dispatch, run [`52939654136`](https://github.com/saturogojo777/Pdf-Tools-/actions/runs/52939654136)): typecheck → 199 tests → production build → Capacitor sync → release **and** debug APKs, then on the API 35 emulator a two-stage check: **Maestro** merges the three generated sample PDFs and closes the result sheet, and `e2e/tab-check.mjs` restarts the app, taps the Files and Settings tabs by their UiAutomator labels, opens a stored document to verify the new Reader chrome, and dismisses CI-only launcher ANRs before either stage runs. Screenshots, Maestro debug output, the UI hierarchy, `logcat.txt` and `steps.log` are uploaded in `pageforge-emulator-artifacts`.

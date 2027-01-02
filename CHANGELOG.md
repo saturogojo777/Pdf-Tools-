@@ -32,6 +32,14 @@ break.
   never released, so the second run waited on a lane that would never come free — forever. Lane waits
   are now bounded (120 s, with a readable error), and any failure drops that worker so the next page
   builds a fresh engine instead of reusing a dead one.
+- **The language models ship uncompressed, and the app checks they are there.** The device harness
+  proved the real reason OCR never worked in the Android WebView: `${lang}.traineddata.gz` answered
+  **404**, because AAPT2 unpacks `*.gz` assets while packaging the APK. tesseract.js does not surface
+  a missing model — its worker simply never answers, so the studio sat on "loading language
+  traineddata". The models are now unpacked at build time (`eng/urd/ara.traineddata`, 16.2 MB raw,
+  ~the same APK because assets are deflated in the archive) and a one-request probe checks each
+  model before the engine starts, so a build without them says *"the eng language data is missing
+  from this build — reinstall PageForge"* instead of hanging.
 - **The engine leaves a trace.** `src/engine/ocrTrace.ts` records the last 60 stages (core chosen,
   worker ready, render, engine call, watchdog) in `localStorage`, because a wedged WASM worker stops
   the WebView from answering at all. The emulator job reads that trace back once the app responds and
@@ -42,14 +50,15 @@ break.
 - **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
   measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
 
-Verification: `tsc` clean, **407 tests / 50 files** green. Seven new engine tests pin the behaviour:
+Verification: `tsc` clean, **411 tests / 50 files** green. Seven new engine tests pin the behaviour:
 200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
 while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
 an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
 a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
 lane's bitmap was never released when the other lane threw), progress stays monotonic and under 40
 reports for 404 logger events, and Cancel resolves in under two seconds against a recogniser that
-never settles. Four tests cover the trace (order, 40-entry cap, storage that throws, unreadable data).
+never settles. Four tests cover the trace (order, 60-entry cap, storage that throws, unreadable data), and four cover
+the model probe (exact URL, all present, the missing language named and retried, one probe per set).
 Two UI tests cover the resolution chips and the measured line in the result. The
 emulator job measures the real engine at Fast and again at Balanced, annotating each measured seconds
 per page.

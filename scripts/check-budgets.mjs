@@ -23,7 +23,9 @@ const BUDGETS = {
   mainChunkGzip: 600_000,
   allJsGzip: 1_300_000,
   totalDist: 24 * MB,
-  ocrAssets: 14 * MB,
+  // 16.2 MB of uncompressed language models + cores + worker; the APK deflates the models, so the
+  // installed size barely moves even though the raw assets are bigger.
+  ocrAssets: 18 * MB,
   releaseApk: 20 * MB,
   debugApk: 26 * MB,
 };
@@ -72,7 +74,7 @@ function checkBundle() {
   // phone" is exactly what this catches) and stay inside its budget.
   const ocrFiles = files.filter((file) => normalise(file).includes('/tesseract/'));
   const ocrSize = ocrFiles.reduce((total, file) => total + statSync(file).size, 0);
-  const required = ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js', 'eng.traineddata.gz', 'urd.traineddata.gz', 'ara.traineddata.gz'];
+  const required = ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js', 'eng.traineddata', 'urd.traineddata', 'ara.traineddata'];
   const names = ocrFiles.map((file) => file.split(/[/\\]/).pop() ?? '');
   const missing = required.filter((name) => !names.includes(name));
   if (missing.length > 0) problems.push(`OCR runtime incomplete in dist: missing ${missing.join(', ')}`);
