@@ -9,6 +9,7 @@ import Tesseract from 'tesseract.js';
 import { simd } from 'wasm-feature-detect';
 import { PdfToolError } from './errors';
 import { linesFromBlocks, type OcrLang, type OcrPageImage, type OcrPageText } from './ocr';
+import { traceOcr } from './ocrTrace';
 
 const ASSET_BASE = `${import.meta.env.BASE_URL}tesseract/`;
 
@@ -121,7 +122,9 @@ function releaseLane(key: string, index: number): void {
 
 function createLaneWorker(key: string, index: number): Promise<Tesseract.Worker> {
   return (async () => {
+    traceOcr('core chosen', key);
     const core = await coreFile();
+    traceOcr('core ready', core);
     return Tesseract.createWorker(key, 1, {
       workerPath: `${ASSET_BASE}worker.min.js`,
       corePath: `${ASSET_BASE}core/${core}`,
@@ -144,7 +147,9 @@ async function getLaneWorker(key: string, index: number): Promise<Tesseract.Work
   if (!lane) throw new PdfToolError('OCR_UNAVAILABLE', 'No free OCR lane');
   if (!lane.worker) lane.worker = createLaneWorker(key, index);
   try {
-    return await lane.worker;
+    const ready = await lane.worker;
+    traceOcr('worker ready', `${key} lane ${index}`);
+    return ready;
   } catch (error) {
     lane.worker = null;
     throw new PdfToolError('OCR_UNAVAILABLE', error instanceof Error ? error.message : String(error));
@@ -170,19 +175,24 @@ export async function recogniseWithTesseract(
     // WASM worker dies, so without this the screen would sit on "reading text" forever. The budget
     // scales with the pixels the engine has to read.
     const megapixels = (page.width * page.height) / 1_000_000;
-    const budgetMs = Math.max(90_000, Math.round(megapixels * 60_000));
+    const budgetMs = Math.max(60_000, Math.round(megapixels * 25_000));
     let watchdog: ReturnType<typeof setTimeout> | undefined;
+    traceOcr('engine call', `${megapixels.toFixed(1)} MPix, budget ${Math.round(budgetMs / 1000)}s`);
     const { data } = await Promise.race([
       worker.recognize(page.image as Parameters<Tesseract.Worker['recognize']>[0], {}, {
         text: true,
         blocks: true,
       }),
       new Promise<never>((_, reject) => {
-        watchdog = setTimeout(() => reject(new Error('the text engine stopped responding')), budgetMs);
+        watchdog = setTimeout(() => {
+          traceOcr('watchdog', `${budgetMs} ms for ${megapixels.toFixed(1)} MPix`);
+          reject(new Error('the text engine stopped responding'));
+        }, budgetMs);
       }),
     ]).finally(() => {
       if (watchdog) clearTimeout(watchdog);
     });
+    traceOcr('engine returned', `${typeof data.text === 'string' ? data.text.length : 0} chars`);
     return {
       text: typeof data.text === 'string' ? data.text : '',
       confidence: typeof data.confidence === 'number' ? data.confidence : 0,

@@ -27,20 +27,25 @@ break.
   every page now runs under a watchdog (90 s minimum, scaled by megapixels) that fails with a readable
   message instead of an endless "reading text". Cancel now wins even against a promise that never
   settles, because the page run is raced against the abort signal.
+- **The engine leaves a trace.** `src/engine/ocrTrace.ts` records the last 40 stages (core chosen,
+  worker ready, render, engine call, watchdog) in `localStorage`, because a wedged WASM worker stops
+  the WebView from answering at all. The emulator job reads that trace back once the app responds and
+  annotates it, so a hang names its stage instead of showing a blank warning.
 - **Progress is coalesced.** tesseract's logger fires per layout block; forwarding every event
   re-rendered the whole studio (page grid included) on the main thread. Updates are now deduped by
   percent and capped at ~8 per second, and never go backwards.
 - **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
   measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
 
-Verification: `tsc` clean, **403 tests / 50 files** green. Seven new engine tests pin the behaviour:
+Verification: `tsc` clean, **407 tests / 50 files** green. Seven new engine tests pin the behaviour:
 200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
 while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
 an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
 a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
 lane's bitmap was never released when the other lane threw), progress stays monotonic and under 40
 reports for 404 logger events, and Cancel resolves in under two seconds against a recogniser that
-never settles. Two UI tests cover the resolution chips and the measured line in the result. The
+never settles. Four tests cover the trace (order, 40-entry cap, storage that throws, unreadable data).
+Two UI tests cover the resolution chips and the measured line in the result. The
 emulator job measures the real engine at Fast and again at Balanced, annotating each measured seconds
 per page.
 

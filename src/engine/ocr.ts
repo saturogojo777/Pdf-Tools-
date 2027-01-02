@@ -13,6 +13,7 @@
  */
 import { StandardFonts, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
 import { PdfToolError } from './errors';
+import { traceOcr } from './ocrTrace';
 import { loadPdf, savePdf } from './pdfdoc';
 import type { ByteArray, ProgressReport, ToolOutput } from './types';
 
@@ -433,8 +434,11 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
           let pageImage: OcrPageImage | null = null;
           const started = now();
           try {
+            traceOcr('render start', `page ${pageIndex + 1} ${dpi} dpi`);
             pageImage = await render(bytes, pageIndex, dpi);
+            traceOcr('render done', `${pageImage.width}×${pageImage.height}`);
             throwIfAborted(options.signal);
+            traceOcr('recognize start', `page ${pageIndex + 1}`);
             const recognised = normalisePageText(
               await raceAbort(recognize(pageImage, languages, (fraction, note) => {
                 const inner = Math.min(0.96, Math.max(0, fraction));
@@ -444,6 +448,7 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
                 );
               }), options.signal),
             );
+            traceOcr('recognize done', `${recognised.lines.length} lines`);
             return { pageIndex, pageImage, recognised, duration: now() - started };
           } catch (error) {
             pageImage?.release?.();

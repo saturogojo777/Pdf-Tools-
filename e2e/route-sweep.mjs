@@ -364,6 +364,12 @@ const ocrSpeedScenario = (qualityId) => `(async () => {
   const steps = [];
   const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
 
+  // A fresh trace per attempt: when the engine wedges, the WebView stops answering and this is the
+  // only record of how far it got.
+  try {
+    localStorage.removeItem('pf.ocr.trace');
+  } catch (error) {}
+
   // Leave the screen and come back: a second measurement must start from a clean studio, not from
   // the previous run's open result sheet.
   location.hash = '#/files';
@@ -683,6 +689,25 @@ async function main() {
     } else {
       failures.push(`signing: applied=${signState.applied} labelled=${signState.labelled}`);
     }
+  }
+
+  // The OCR trace, read when the WebView is answering again: if the engine wedged, this says where.
+  const traceAnswer = await evaluate(
+    `(() => {
+      try {
+        const entries = JSON.parse(localStorage.getItem('pf.ocr.trace') || '[]');
+        if (!entries.length) return 'no trace';
+        const first = entries[0].at;
+        return entries.slice(-8).map((e) => '+' + ((e.at - first) / 1000).toFixed(1) + 's ' + e.stage + (e.detail ? ' ' + e.detail : '')).join(' · ');
+      } catch (error) {
+        return 'trace unreadable';
+      }
+    })()`,
+    30000,
+  );
+  const traceText = traceAnswer?.result?.result?.value;
+  if (typeof traceText === 'string' && traceText !== 'no trace') {
+    annotate('notice', 'OCR trace on device', traceText.slice(0, 700));
   }
 
   // B5 part two: build a form out of a flat PDF, on the device.
