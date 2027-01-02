@@ -153,6 +153,7 @@ const PAGE_CACHE_SCENARIO = `(async () => {
     return null;
   };
   const steps = [];
+  const startedAt = Date.now();
   const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
 
   location.hash = '#/files';
@@ -386,6 +387,23 @@ const OCR_SPEED_SCENARIO = `(async () => {
   step('quality setting visible', Boolean(quality), quality ? quality.textContent || '' : '');
   run.click();
 
+  // Sample what the engine says it is doing, so a slow run still tells us which stage it is in.
+  const trail = [];
+  let lastLabel = '';
+  for (let tick = 0; tick < 60; tick += 1) {
+    const panel = document.querySelector('[data-testid="ocr-progress"]');
+    const label = panel
+      ? (panel.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90)
+      : (document.querySelector('[data-testid="result-sheet"]') ? 'result' : 'no panel');
+    if (label !== lastLabel) {
+      trail.push(Math.round((Date.now() - startedAt) / 1000) + 's ' + label);
+      lastLabel = label;
+    }
+    if (document.querySelector('[data-testid="result-sheet"]') || document.querySelector('[data-testid="tool-error"]')) break;
+    await sleep(5000);
+  }
+  step('engine stages seen', trail.length > 0, trail.slice(-6).join(' → '));
+
   // Wait for the outcome, not just the happy path: a failed engine shows a banner instead of a sheet,
   // and the banner text is the only clue we get when the log archive cannot be downloaded.
   const outcome = await wait(() => {
@@ -394,12 +412,13 @@ const OCR_SPEED_SCENARIO = `(async () => {
     const error = document.querySelector('[data-testid="tool-error"]');
     if (error) return { kind: 'error', node: error };
     return null;
-  }, 300000);
+  }, 240000);
   if (!outcome) {
-    const progress = document.querySelector('[data-testid="ocr-tool"]');
+    const progress = document.querySelector('[data-testid="ocr-progress"]');
     return JSON.stringify({
       steps,
-      skipped: 'OCR neither finished nor failed in five minutes',
+      trail,
+      skipped: 'OCR neither finished nor failed in nine minutes',
       screen: (progress ? progress.textContent || '' : '').replace(/\s+/g, ' ').slice(0, 220),
     });
   }
@@ -417,6 +436,7 @@ const OCR_SPEED_SCENARIO = `(async () => {
 
   return JSON.stringify({
     steps,
+    trail,
     secondsPerPage: measured ? Number(measured[1]) : null,
     dpi: measured ? Number(measured[2]) : null,
     measured: measured ? measured[0].trim() : '',
@@ -632,7 +652,12 @@ async function main() {
     } else if (ocrState.failed) {
       failures.push(`ocr: engine reported "${ocrState.error}"`);
     } else {
-      annotate('warning', 'OCR speed skipped', ocrState.screen ? ocrState.screen.slice(0, 160) : 'no measurement');
+      const trail = Array.isArray(ocrState.trail) ? ocrState.trail.slice(-4).join(' → ') : '';
+      annotate(
+        'warning',
+        'OCR speed skipped',
+        `${ocrState.screen ? `${ocrState.screen.slice(0, 80)} — ` : ''}${trail || 'no measurement'}`,
+      );
     }
   }
 
