@@ -24,7 +24,11 @@ self-signed one would show "not trusted" in Adobe, so the choice belongs to the 
 
 Verification: `tsc` clean, **394 tests / 50 files** green. New: `listAllBookmarks`/`bookmarkCounts`
 in the store suite, a Home test that opens a mark at page 3 from the shelf, and a Files test that
-counts two marks on one row and stays silent on a row with none. Device: route sweep green with
+counts two marks on one row and stays silent on a row with none. Writing those tests found two real
+defects: bookmark timestamps could be identical inside one millisecond, which made "newest first"
+depend on sort stability (marks now get a strictly increasing stamp), and a red CI run had no way to
+name its failing test — the test step now prints every junit failure as a check-run annotation, which
+the API can read even when GitHub's log archive cannot be downloaded. Device: route sweep green with
 `Signing verified on device`, `Form builder verified on device`, `Bookmark survived a reload`,
 `Page cache verified on device`, 21 routes rendered.
 

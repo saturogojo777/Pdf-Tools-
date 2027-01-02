@@ -44,13 +44,21 @@ jobs:
       - name: Engine + UI tests
         run: |
           mkdir -p artifacts
+          set +e
           npx vitest run --reporter=default --reporter=junit --outputFile.junit=artifacts/junit-web.xml
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            # Annotations are readable through the API even when GitHub's log archive is not.
+            node scripts/junit-failures.mjs artifacts/junit-web.xml || true
+          fi
+          exit "$STATUS"
 
       # A red test used to be undebuggable here: GitHub's log archive is not always
       # downloadable, so the failing test name was lost. Keep the junit file instead.
       - name: Upload junit report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-web
           path: artifacts/junit-web.xml

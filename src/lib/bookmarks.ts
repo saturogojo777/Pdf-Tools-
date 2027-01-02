@@ -149,11 +149,16 @@ export function addBookmark(docId: string, page: number, label?: string): Bookma
     write(prune(map));
     return existing;
   }
+  // Timestamps are milliseconds, and several marks can be added inside the same one. A strictly
+  // increasing stamp keeps "newest first" honest instead of depending on sort stability.
+  const latest = Object.values(map)
+    .flat()
+    .reduce((max, entry) => Math.max(max, entry.createdAt), 0);
   const bookmark: Bookmark = {
     id: newId(),
     page: pageNumber,
     label: normalizeLabel(label ?? '', pageNumber),
-    createdAt: Date.now(),
+    createdAt: Math.max(Date.now(), latest + 1),
   };
   const next = [...list, bookmark].sort((a, b) => a.page - b.page);
   map[docId] = next.length > MAX_PER_DOC ? next.slice(next.length - MAX_PER_DOC) : next;
