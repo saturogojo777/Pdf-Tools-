@@ -27,6 +27,8 @@ interface Lane {
  */
 const OCR_MAX_LANES = 2;
 const lanesByLanguage = new Map<string, Lane[]>();
+/** Last tesseract status per lane, so the trace records transitions rather than progress noise. */
+const lastStatus = new Map<number, string>();
 const waiting: { key: string; resolve: () => void }[] = [];
 let simdChoice: Promise<string> | null = null;
 
@@ -154,6 +156,12 @@ function createLaneWorker(key: string, index: number): Promise<Tesseract.Worker>
       // The worker script is same-origin; a blob URL would only make CSP stricter for no gain.
       workerBlobURL: false,
       logger: (message: { status?: string; progress?: number }) => {
+        // Status transitions go into the trace: if the worker never says anything, the hang is in
+        // loading it; if it says "loading tesseract core" and stops, the core is the problem.
+        if (message.status && message.status !== lastStatus.get(index)) {
+          lastStatus.set(index, message.status);
+          traceOcr('status', message.status);
+        }
         const sink = lanesByLanguage.get(key)?.[index]?.sink;
         if (!sink) return;
         const value = typeof message.progress === 'number' ? message.progress : 0;

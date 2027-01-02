@@ -348,6 +348,60 @@ const SIGN_SCENARIO = `(async () => {
  * result. This is the only honest number — tesseract on a real WebView with real WASM is what the
  * user will feel, and the app now prints its own median seconds per page.
  */
+/**
+ * OCR preflight: is the runtime even reachable inside the APK? Answers two questions the app cannot
+ * answer for itself when it wedges — are the three files served, and does a bare tesseract worker
+ * (same protocol, no app bundle) answer at all.
+ */
+const OCR_PREFLIGHT = `(async () => {
+  const base = new URL('tesseract/', document.baseURI).href;
+  const files = ['worker.min.js', 'core/tesseract-core-simd-lstm.wasm.js', 'lang/eng.traineddata.gz'];
+  const served = [];
+  for (const file of files) {
+    try {
+      let response = await fetch(base + file, { method: 'HEAD' });
+      if (!response.ok) response = await fetch(base + file);
+      served.push(file + ' ' + response.status + ' ' + (response.headers.get('content-type') || '?') + ' ' + (response.headers.get('content-length') || '?'));
+    } catch (error) {
+      served.push(file + ' fetch failed: ' + (error && error.message ? error.message : String(error)));
+    }
+  }
+
+  let worker = 'not started';
+  try {
+    const instance = new Worker(base + 'worker.min.js');
+    const seen = [];
+    const outcome = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve('no answer in 20s'), 20000);
+      instance.onmessage = (event) => {
+        const data = event.data || {};
+        seen.push([data.status, data.progress].filter((value) => value !== undefined).join(' '));
+        if (seen.length >= 6) {
+          clearTimeout(timer);
+          resolve('answered');
+        }
+      };
+      instance.onerror = (event) => {
+        seen.push('onerror ' + (event.message || 'unknown'));
+        clearTimeout(timer);
+        resolve('error');
+      };
+      instance.postMessage({
+        workerId: 'probe',
+        jobId: 'probe-1',
+        action: 'load',
+        payload: { options: { lstmOnly: true, corePath: base + 'core/tesseract-core-simd-lstm.wasm.js', logging: false } },
+      });
+    });
+    instance.terminate();
+    worker = outcome + ' [' + seen.slice(0, 6).join(' | ') + ']';
+  } catch (error) {
+    worker = 'worker threw: ' + (error && error.message ? error.message : String(error));
+  }
+
+  return JSON.stringify({ served, worker });
+})()`;
+
 const ocrSpeedScenario = (qualityId) => `(async () => {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const wait = async (fn, ms) => {
@@ -669,6 +723,21 @@ async function main() {
     }
   } else if (savedState) {
     failures.push(`bookmark: ${JSON.stringify(savedState.steps)}`);
+  }
+
+  // OCR preflight first: a hang inside a WASM worker cannot report anything, so check the runtime
+  // from outside the app while the WebView is still answering.
+  const preflightAnswer = await evaluate(OCR_PREFLIGHT, 90000);
+  const preflightRaw = preflightAnswer?.result?.result?.value;
+  if (typeof preflightRaw === 'string') {
+    try {
+      const preflight = JSON.parse(preflightRaw);
+      annotate('notice', 'OCR runtime on device', `${(preflight.served || []).join(' · ')} — worker: ${preflight.worker}`.slice(0, 900));
+    } catch (error) {
+      annotate('warning', 'OCR runtime check unreadable', String(preflightRaw).slice(0, 200));
+    }
+  } else {
+    annotate('warning', 'OCR runtime check skipped', 'no CDP answer from the preflight');
   }
 
   // OCR: the measured cost per page on this device, fast first, then the default resolution.
