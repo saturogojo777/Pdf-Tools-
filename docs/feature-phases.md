@@ -189,6 +189,23 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 12 — B2: personal bookmarks (M) — **DONE in 1.10.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Store | `src/lib/bookmarks.ts` | `pageforge.bookmarks.v1`, 60 marks per document, 40 documents, page-ordered, dedupe by page, label clamp, corrupt-storage safe |
+| Reader | `src/screens/ReaderScreen.tsx` | Header bookmark button with a count, sheet with "Name this spot" + add/rename/remove, list with page pill, "here" marker, one-tap jump, delete |
+| Pages grid | grid `overlay` | A pin on every bookmarked page thumbnail |
+| Cleanup | `src/state/library.tsx` | Deleting a document clears its bookmarks and its saved reading position |
+
+Design options: **A (shipped)** one sheet reachable from the header, current page pre-selected;
+**B** a long-press on the page rail to mark silently, with a toast to undo; **C** bookmarks as a
+filter on the Files list. A wins because it is the same sheet pattern as Pages/Contents/Search, and a
+mark needs a name or nothing at all. B stays possible as a shortcut on top of A.
+
+Verification: `bookmarks.test.tsx` (8 tests) on the store and the screen; the emulator route sweep
+marks a page, names it, reloads the WebView and requires the name back.
+
 ### Phase 11 — B10: persisted page previews (S) — **DONE in 1.9.0**
 
 | Piece | File | What it does |

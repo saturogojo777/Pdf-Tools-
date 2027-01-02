@@ -15,6 +15,7 @@ import { clamp, formatBytes, formatDate, pluralize } from '@/lib/format';
 import type { TextBox, TextSelection } from '@/engine/textBoxes';
 import { TextSelectionLayer } from '@/components/reader/TextSelectionLayer';
 import { getProgress, saveProgress } from '@/lib/progress';
+import { addBookmark, listBookmarks, removeBookmark, type Bookmark } from '@/lib/bookmarks';
 import { saveFile } from '@/lib/download';
 import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
@@ -85,6 +86,10 @@ export function ReaderScreen() {
   const [pageSizes, setPageSizes] = useState<PageGeometry[] | null>(null);
   const [outline, setOutline] = useState<PdfOutlineEntry[] | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  // B2: personal bookmarks, kept on this device and never written into the PDF.
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [bookmarkDraft, setBookmarkDraft] = useState('');
   const [copying, setCopying] = useState(false);
   const [annotating, setAnnotating] = useState(false);
   const [tool, setTool] = useState<AnnotationTool>('highlight');
@@ -170,6 +175,23 @@ export function ReaderScreen() {
     if (!id || pageCount <= 0) return;
     saveProgress(id, pageIndex + 1, pageCount);
   }, [id, pageCount, pageIndex]);
+
+  /** Bookmarks belong to a document, so they are re-read whenever the open document changes. */
+  useEffect(() => {
+    setBookmarks(id ? listBookmarks(id) : []);
+    setBookmarkDraft('');
+  }, [id]);
+
+  const refreshBookmarks = useCallback(() => {
+    setBookmarks(id ? listBookmarks(id) : []);
+  }, [id]);
+
+  const currentPage = pageIndex + 1;
+  const currentBookmark = useMemo(
+    () => bookmarks.find((entry) => entry.page === currentPage) ?? null,
+    [bookmarks, currentPage],
+  );
+  const bookmarkedPages = useMemo(() => new Set(bookmarks.map((entry) => entry.page)), [bookmarks]);
   const resetZoom = useCallback(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -467,6 +489,20 @@ export function ReaderScreen() {
         testId="reader-header"
         actions={
           <>
+            <IconButton
+              icon="bookmark"
+              label={bookmarks.length > 0 ? `Bookmarks (${bookmarks.length})` : 'Bookmarks'}
+              testId="reader-bookmarks"
+              disabled={!bytes}
+              onClick={() => {
+                setBookmarkDraft(
+                  currentBookmark && currentBookmark.label !== `Page ${currentBookmark.page}`
+                    ? currentBookmark.label
+                    : '',
+                );
+                setBookmarksOpen(true);
+              }}
+            />
             <IconButton
               icon="search"
               label="Find in document"
@@ -809,7 +845,17 @@ export function ReaderScreen() {
                   setPagesOpen(false);
                 }}
                 testId={`reader-page-thumb-${index}`}
-                label={`Open page ${index + 1}`}
+                label={`Open page ${index + 1}${bookmarkedPages.has(index + 1) ? ' (bookmarked)' : ''}`}
+                overlay={
+                  bookmarkedPages.has(index + 1) ? (
+                    <span
+                      className="pointer-events-none absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-white shadow-sm"
+                      aria-hidden="true"
+                    >
+                      <Icon name="bookmark" size={9} strokeWidth={3} />
+                    </span>
+                  ) : undefined
+                }
                 badge={
                   <span className="rounded-full bg-ink/75 px-1.5 py-[1px] text-[9px] font-semibold tabular-nums text-canvas">
                     {index + 1}
@@ -1015,6 +1061,133 @@ export function ReaderScreen() {
               fullWidth
               testId="reader-save-markup-cancel"
               onClick={() => setSaveMarkupOpen(false)}
+            />
+          </div>
+        </div>
+      </Sheet>
+
+      <Sheet open={bookmarksOpen} onClose={() => setBookmarksOpen(false)} label="Bookmarks" testId="reader-bookmarks-sheet">
+        <div className="px-5 pt-2">
+          <p className="text-title text-ink">Bookmarks</p>
+          <p className="mt-0.5 text-meta text-muted" data-testid="reader-bookmarks-summary">
+            {bookmarks.length === 0
+              ? 'Nothing saved in this document yet'
+              : `${pluralize(bookmarks.length, 'bookmark')} in this document`}{' '}
+            · kept on this device
+          </p>
+
+          <div className="mt-3 rounded-xl border border-line bg-surface p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              Page {currentPage}
+            </p>
+            <div className="mt-2">
+              <Field
+                label="Name this spot"
+                value={bookmarkDraft}
+                onChange={setBookmarkDraft}
+                placeholder={currentBookmark ? currentBookmark.label : 'Optional, e.g. Chapter 4 summary'}
+                testId="reader-bookmark-label"
+              />
+            </div>
+            <div className="mt-2.5 flex gap-2">
+              <Button
+                label={currentBookmark ? 'Save name' : `Bookmark page ${currentPage}`}
+                size="md"
+                fullWidth
+                testId="reader-bookmark-add"
+                onClick={() => {
+                  if (!id) return;
+                  const saved = addBookmark(id, currentPage, bookmarkDraft);
+                  refreshBookmarks();
+                  setBookmarkDraft('');
+                  if (saved) {
+                    toast.push({
+                      title: `Bookmarked page ${saved.page}`,
+                      message: saved.label,
+                      tone: 'success',
+                    });
+                  }
+                }}
+              />
+              {currentBookmark ? (
+                <Button
+                  label="Remove"
+                  variant="secondary"
+                  size="md"
+                  testId="reader-bookmark-remove"
+                  onClick={() => {
+                    if (!id || !currentBookmark) return;
+                    removeBookmark(id, currentBookmark.id);
+                    refreshBookmarks();
+                    setBookmarkDraft('');
+                  }}
+                />
+              ) : null}
+            </div>
+            <p className="mt-2 text-[11px] leading-4 text-muted">
+              Bookmarks stay inside PageForge on this device. Nothing is written into the PDF and
+              nothing is uploaded.
+            </p>
+          </div>
+
+          {bookmarks.length === 0 ? (
+            <div
+              className="mt-4 rounded-xl border border-line bg-surface px-3 py-3 text-center"
+              data-testid="reader-bookmarks-empty"
+            >
+              <p className="text-[12px] font-medium text-ink">No bookmarks in this document</p>
+              <p className="mt-1 text-[11px] text-muted">
+                Mark a page above and it comes back here even after the app is closed.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-3 max-h-[38vh] space-y-1 overflow-y-auto pb-2" data-testid="reader-bookmarks-list">
+              {bookmarks.map((entry, index) => (
+                <li key={entry.id} className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid={`reader-bookmark-${index}`}
+                    aria-label={`Go to page ${entry.page}: ${entry.label}`}
+                    onClick={() => {
+                      changePage(entry.page - 1);
+                      setBookmarksOpen(false);
+                    }}
+                    className="flex min-h-[48px] flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left"
+                  >
+                    <span className="tnum shrink-0 rounded-md bg-accent/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-accentink">
+                      p{entry.page}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
+                      {entry.label}
+                    </span>
+                    {entry.page === currentPage ? (
+                      <span className="shrink-0 text-[10px] font-semibold text-muted">here</span>
+                    ) : null}
+                  </button>
+                  <IconButton
+                    icon="trash"
+                    size="sm"
+                    label={`Delete bookmark for page ${entry.page}`}
+                    testId={`reader-bookmark-delete-${index}`}
+                    onClick={() => {
+                      if (!id) return;
+                      removeBookmark(id, entry.id);
+                      refreshBookmarks();
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-2 pb-2">
+            <Button
+              label="Close"
+              variant="secondary"
+              size="md"
+              fullWidth
+              testId="reader-bookmarks-close"
+              onClick={() => setBookmarksOpen(false)}
             />
           </div>
         </div>

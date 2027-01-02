@@ -47,10 +47,12 @@ export type IconName =
   | 'eye-off'
   | 'pin'
   | 'list'
-  | 'stamp';
+  | 'stamp'
+  | 'bookmark';
 
 const PATHS: Record<IconName, string[]> = {
   list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01'],
+  bookmark: ['M7 4h10v17l-5-3.6L7 21z'],
   home: ['M4 10.5 12 4l8 6.5', 'M6 9.8V20h12V9.8', 'M10 20v-5.5h4V20'],
   tools: ['M4 6h7', 'M17 6h3', 'M4 12h3', 'M13 12h7', 'M4 18h9', 'M19 18h1', 'M13 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z', 'M9 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z', 'M15 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z'],
   files: ['M7 3h7l4 4v14H7z', 'M14 3v5h4', 'M9.5 13h6', 'M9.5 17h4'],

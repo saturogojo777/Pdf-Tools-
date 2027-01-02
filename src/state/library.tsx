@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { captureThumbnail, clearThumbs, deletePageThumbs, deleteThumb } from '@/lib/thumbStore';
+import { clearBookmarks } from '@/lib/bookmarks';
+import { clearProgress } from '@/lib/progress';
 import {
   clearDocuments,
   deleteDocument,
@@ -108,6 +110,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       void deleteThumb(id);
       // Page previews are cached per document too; a deleted file must not leave 300 orphans behind.
       void deletePageThumbs(id);
+      // Bookmarks and the reading position point at a file that no longer exists.
+      clearBookmarks(id);
+      clearProgress(id);
       await refresh();
       void refreshStorage();
     },
@@ -117,6 +122,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(async () => {
     await clearDocuments();
     void clearThumbs();
+    clearBookmarks();
+    clearProgress();
     await refresh();
     void refreshStorage();
   }, [refresh, refreshStorage]);

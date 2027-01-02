@@ -206,6 +206,117 @@ const PAGE_CACHE_SCENARIO = `(async () => {
   return JSON.stringify({ steps, cached: Boolean(cached), painted: Boolean(painted) });
 })()`;
 
+/** Runs an in-page scenario and returns its parsed JSON answer, or null when CDP had none. */
+async function runScenario(evaluate, expression, timeoutMs, title) {
+  const response = await evaluate(expression, timeoutMs);
+  const raw = response?.result?.result?.value;
+  if (typeof raw !== 'string') {
+    annotate('warning', `${title} skipped`, `no CDP answer: ${JSON.stringify(response?.error ?? {}).slice(0, 200)}`);
+    return null;
+  }
+  let state = null;
+  try {
+    state = JSON.parse(raw);
+  } catch {
+    annotate('warning', `${title} skipped`, `unreadable answer: ${raw.slice(0, 200)}`);
+    return null;
+  }
+  for (const line of state.steps ?? []) console.log(`route-sweep: ${title.toLowerCase()} ${line}`);
+  if (state.skipped) {
+    annotate('warning', `${title} skipped`, state.skipped);
+    return null;
+  }
+  return state;
+}
+
+/**
+ * B2 on-device check: mark the page, type a name, then reload the whole WebView and look for it
+ * again. A reload throws away every React state and every in-memory object, so what comes back can
+ * only have come out of localStorage.
+ */
+const BOOKMARK_ADD_SCENARIO = `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(250);
+    }
+    return null;
+  };
+  const steps = [];
+  const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+
+  let hash = location.hash;
+  if (!hash.startsWith('#/reader')) {
+    location.hash = '#/files';
+    await sleep(900);
+    const open = await wait(() => document.querySelector('[data-testid^="file-row-"][data-testid$="-open"]'), 20000);
+    if (!open) return JSON.stringify({ skipped: 'no library row to open', steps });
+    open.click();
+    if (!(await wait(() => document.querySelector('[data-testid="reader-screen"]'), 40000))) {
+      return JSON.stringify({ skipped: 'the row never opened the reader', steps });
+    }
+    hash = location.hash;
+  }
+
+  const button = await wait(() => document.querySelector('[data-testid="reader-bookmarks"]'), 25000);
+  if (!button) return JSON.stringify({ skipped: 'no bookmarks button in the header', steps });
+  button.click();
+
+  const input = await wait(() => document.querySelector('[data-testid="reader-bookmark-label"]'), 15000);
+  if (!input) return JSON.stringify({ skipped: 'the bookmarks sheet never opened', steps });
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setValue.call(input, 'Device bookmark');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(300);
+
+  const add = document.querySelector('[data-testid="reader-bookmark-add"]');
+  if (!add) return JSON.stringify({ skipped: 'no add button in the bookmarks sheet', steps });
+  add.click();
+
+  const row = await wait(() => {
+    const node = document.querySelector('[data-testid="reader-bookmark-0"]');
+    return node && (node.textContent || '').includes('Device bookmark') ? node : null;
+  }, 25000);
+  step('bookmark saved with its name', Boolean(row));
+  return JSON.stringify({ hash, saved: Boolean(row), steps });
+})()`;
+
+/** Looks for the bookmark after a full WebView reload, from a hash captured before it. */
+const bookmarkCheckScenario = (hash) => `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(250);
+    }
+    return null;
+  };
+  location.hash = ${JSON.stringify(hash)};
+  if (!(await wait(() => document.querySelector('[data-testid="reader-screen"]'), 45000))) {
+    return JSON.stringify({ skipped: 'the reader did not come back after the reload' });
+  }
+  const button = await wait(() => document.querySelector('[data-testid="reader-bookmarks"]'), 25000);
+  if (!button) return JSON.stringify({ skipped: 'no bookmarks button after the reload' });
+  button.click();
+  const row = await wait(() => {
+    const node = document.querySelector('[data-testid="reader-bookmark-0"]');
+    return node && (node.textContent || '').includes('Device bookmark') ? node : null;
+  }, 25000);
+  return JSON.stringify({
+    steps: [(row ? 'ok ' : 'FAIL ') + 'bookmark survived a full reload'],
+    restored: Boolean(row),
+  });
+})()`;
+
 async function main() {
   const routes = [...TAB_ROUTES, ...readRoutes()];
   console.log(`route-sweep: ${routes.length} routes (${routes.filter((r) => r.route.startsWith('/tool/')).length} tools)`);
@@ -266,25 +377,35 @@ async function main() {
   }
 
   // B10: the persisted page cache, exercised on the device rather than in jsdom.
-  const thumbResponse = await evaluate(PAGE_CACHE_SCENARIO, 180000);
-  const thumbRaw = thumbResponse?.result?.result?.value;
-  let thumbState = null;
-  try {
-    thumbState = typeof thumbRaw === 'string' ? JSON.parse(thumbRaw) : null;
-  } catch {
-    thumbState = null;
-  }
-  if (!thumbState) {
-    annotate('warning', 'Page cache check skipped', `no CDP answer: ${JSON.stringify(thumbResponse?.error ?? {}).slice(0, 200)}`);
-  } else {
-    for (const line of thumbState.steps ?? []) console.log(`route-sweep: thumb ${line}`);
-    if (thumbState.skipped) {
-      annotate('warning', 'Page cache check skipped', thumbState.skipped);
-    } else if (thumbState.cached && thumbState.painted) {
+  const thumbState = await runScenario(evaluate, PAGE_CACHE_SCENARIO, 180000, 'Page cache');
+  if (thumbState) {
+    if (thumbState.cached && thumbState.painted) {
       annotate('notice', 'Page cache verified on device', 'page 1 was painted once and then served from IndexedDB');
     } else {
       failures.push(`page cache: cached=${thumbState.cached} painted=${thumbState.painted}`);
     }
+  }
+
+  // B2: a bookmark must outlive a full WebView reload.
+  const savedState = await runScenario(evaluate, BOOKMARK_ADD_SCENARIO, 120000, 'Bookmarks');
+  if (savedState?.saved && savedState.hash) {
+    await evaluate('location.reload()', 4000);
+    sleep(6000);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const ready = await evaluate('document.querySelector("[data-testid=app-shell]") ? "ready" : "waiting"');
+      if (ready?.result?.result?.value === 'ready') break;
+      sleep(1500);
+    }
+    const restored = await runScenario(evaluate, bookmarkCheckScenario(savedState.hash), 120000, 'Bookmark reload');
+    if (restored) {
+      if (restored.restored) {
+        annotate('notice', 'Bookmark survived a reload', 'the name came back from on-device storage');
+      } else {
+        failures.push('bookmark: did not survive a full reload');
+      }
+    }
+  } else if (savedState) {
+    failures.push(`bookmark: ${JSON.stringify(savedState.steps)}`);
   }
 
   socket.close?.();

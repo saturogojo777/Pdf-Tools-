@@ -1,7 +1,7 @@
 {
   "name": "pageforge",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "description": "PageForge \u2014 offline, privacy-first mobile PDF toolkit",
   "scripts": {

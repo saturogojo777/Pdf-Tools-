@@ -49,10 +49,28 @@ beforeEach(async () => {
   localStorage.setItem('pageforge.reader.v2', JSON.stringify({ scroll: false, night: false }));
 });
 
+/**
+ * The header's actions are disabled until the document bytes are in memory, so a click that lands
+ * too early is silently swallowed by the disabled button. That made this file flaky only when the
+ * machine was busy: wait for the badge to carry a real page count first, the way the other reader
+ * suites do.
+ */
+async function waitForDocument() {
+  await waitFor(() => expect(screen.getByTestId('reader-screen')).toBeTruthy(), { timeout: 8000 });
+  await waitFor(
+    () => expect(screen.getByTestId('reader-page-badge').textContent).toMatch(/^1 \/ [1-9]\d*$/),
+    { timeout: 8000 },
+  );
+  await waitFor(
+    () => expect((screen.getByTestId('reader-annotate') as HTMLButtonElement).disabled).toBe(false),
+    { timeout: 8000 },
+  );
+}
+
 async function openMarkupNote() {
   window.location.hash = `/reader?id=${docId}`;
   render(<App />);
-  await waitFor(() => expect(screen.getByTestId('reader-screen')).toBeTruthy(), { timeout: 8000 });
+  await waitForDocument();
   fireEvent.click(screen.getByTestId('reader-annotate'));
   await waitFor(() => expect(screen.getByTestId('reader-annotate-bar')).toBeTruthy());
   fireEvent.click(screen.getByTestId('reader-tool-note'));
@@ -110,7 +128,7 @@ describe('text notes in the reader', () => {
     localStorage.setItem('pageforge.reader.v2', JSON.stringify({ scroll: true, night: false }));
     window.location.hash = `/reader?id=${docId}`;
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId('reader-screen')).toBeTruthy(), { timeout: 8000 });
+    await waitForDocument();
     fireEvent.click(screen.getByTestId('reader-annotate'));
     fireEvent.click(screen.getByTestId('reader-tool-note'));
     await waitFor(() => expect(screen.getByText(/One page at a time/i)).toBeTruthy());

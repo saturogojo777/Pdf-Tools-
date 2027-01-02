@@ -37,7 +37,7 @@ search across pages, zoom/pan and document details. All offline, no account, no 
 | Gap | Competitor that has it | Why it matters | Effort |
 |-----|------------------------|----------------|--------|
 | B1 ✅ *fixed 1.3.0* — continuous, virtualised scroll with a three-bitmap window | every reader: Xodo, Adobe, PDF Expert, MuPDF | the single biggest "feels like a real PDF app" difference; needs a windowed/virtualised list that keeps only ~3 pages alive (we already release bitmaps, so the foundation is there) | **L** |
-| B2 ⚠️ *TOC shipped 1.3.0; user bookmarks still open* | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
+| B2 ✅ *fixed 1.10.0* — TOC since 1.3.0, personal named bookmarks per document, purged with the file | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
 | B3 ⚠️ *copy-page-text shipped 1.3.0; drag selection moves to Phase 4* | all of the above | students and office users copy quotes; we already build a text layer for search, so a selectable layer is the natural next step | **M** |
 | B4 ⚠️ *honest label shipped 1.4.0; certificate signing deliberately deferred — needs the user's own certificate and a verified library* | Adobe, PDF Expert | our "sign" is a visible stamp, flattened into the page — legally weaker than a signed field. Should be labelled honestly in the UI until implemented | **M** (label) / **L** (real signing) |
 | B5 ✅ *fixed 1.5.0 (fill-only; field creation deferred)* | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
@@ -55,7 +55,7 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.9.0 shipped everything above the line, plus B9, B3 and B10.** (1.6.2 was the device-fix release for
+**1.1.3 → 1.10.0 shipped everything above the line, plus B9, B3, B10 and B2.** (1.6.2 was the device-fix release for
 the four defects the 1.6.1 APK showed on a 347-page scan; 1.7.0 shipped B9 — lossless page images are
 now decoded and re-encoded, so "keep text" can shrink a scan without touching a glyph.) All seven
 planned phases are done: storage
@@ -69,8 +69,9 @@ backlog below, in the order that buys the most for the effort:
 2. ~~**B10 — persisted page previews everywhere (S).**~~ **Shipped in 1.9.0:** every thumbnail is
    cached per document (400 entries, LRU, purged on delete) and the rail, pages grid, file rows and
    search results all read it before they touch pdf.js.
-3. **B2 — user bookmarks (M).** The outline/TOC shipped in 1.3.0; personal bookmarks are the other
-   half of navigation. **This is next.**
+3. ~~**B2 — user bookmarks (M).**~~ **Shipped in 1.10.0:** named marks per document, a sheet with
+   jump and delete, pins on the pages grid, purged with the document, and proven to survive a full
+   WebView reload on the emulator.
 4. ~~**B9 — downsample embedded images instead of re-rasterising pages (L).**~~ **Shipped in 1.7.0:**
    FlateDecode page bitmaps are decoded (predictors 1/2/10–15), downscaled and re-encoded as JPEG,
    CMYK is an explicit opt-in, and skip reasons are reported with counts. Optional follow-up: a

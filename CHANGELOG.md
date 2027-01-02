@@ -4,6 +4,39 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.10.0 — 2027-01-02 (`versionCode 18`)
+
+Backlog **B2** — personal bookmarks: the other half of navigation. The PDF's own outline has been
+readable since 1.3.0, but a bookmark is a page *you* picked, and that had nowhere to live.
+
+- **Mark the page you are on.** A bookmark button in the reader header opens a sheet with the current
+  page already selected: type a name (optional) and tap "Bookmark page N". An unnamed mark reads
+  "Page N", so nothing has to be typed to be useful.
+- **Named marks, one line each.** The sheet lists every mark with its page pill and name in page
+  order, marks the page you are currently on with "here", jumps on a tap and deletes with one icon.
+  On a marked page the button becomes "Save name", so renaming is the same gesture as adding.
+- **Stored on the device, next to the reading position.** `src/lib/bookmarks.ts` keeps 60 marks per
+  document and 40 documents, tolerates corrupt JSON, and never blocks a document from opening.
+  Nothing is written into the PDF and nothing is uploaded.
+- **Visible where it matters.** Bookmarked pages carry a small pin on their thumbnail in the pages
+  grid, and the header button carries the count. Deleting a document deletes its bookmarks and its
+  saved reading position with it.
+
+Why one sheet and not a sidebar: the reader is thumb-driven, the sheet is already the pattern for
+Pages, Contents, Search and Markup, and a mark has exactly two useful verbs, jump and delete.
+
+Verification: `tsc` clean, **383 tests / 49 files** green. `bookmarks.test.tsx` (8 tests) covers the
+store (page order, rename-instead-of-duplicate, unnamed labels, 80-character clamp, 60-per-document
+cap, per-document clear, corrupt storage) and the screen (empty state, add with a name, add on page 3,
+jump back with one tap, delete, survive leaving the reader, clamp a mark past the end of the document,
+and purge when the document is deleted). Two stale tests were also fixed on the way: `reader-notes`
+clicked a header button that is disabled until the document bytes are in memory, which is why it went
+red only on a busy machine.
+
+On the device, the emulator route sweep now also marks a page, names it, reloads the whole WebView and
+requires the name to come back out of `localStorage` — a reload throws away every in-memory object, so
+that is the only way the row could still be there.
+
 ## 1.9.0 — 2027-01-02 (`versionCode 17`)
 
 Backlog **B10** — page previews are remembered, so no grid pays for pdf.js twice.
