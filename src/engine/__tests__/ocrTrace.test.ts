@@ -22,11 +22,11 @@ describe('ocrTrace', () => {
     expect(formatOcrTrace(entries)).toMatch(/^\+0\.0s render start page 1 200 dpi · \+\d+\.\ds engine call 3\.9 MPix$/);
   });
 
-  it('keeps only the last forty stages', () => {
-    for (let index = 0; index < 60; index += 1) traceOcr(`stage ${index}`);
+  it('keeps only the last sixty stages, enough for two device runs', () => {
+    for (let index = 0; index < 90; index += 1) traceOcr(`stage ${index}`);
     const entries = readOcrTrace();
-    expect(entries).toHaveLength(40);
-    expect(entries[entries.length - 1]!.stage).toBe('stage 59');
+    expect(entries).toHaveLength(60);
+    expect(entries[entries.length - 1]!.stage).toBe('stage 89');
   });
 
   it('survives storage that refuses to work', () => {

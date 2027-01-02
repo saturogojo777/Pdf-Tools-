@@ -27,7 +27,12 @@ break.
   every page now runs under a watchdog (90 s minimum, scaled by megapixels) that fails with a readable
   message instead of an endless "reading text". Cancel now wins even against a promise that never
   settles, because the page run is raced against the abort signal.
-- **The engine leaves a trace.** `src/engine/ocrTrace.ts` records the last 40 stages (core chosen,
+- **A wedged lane can no longer poison the next attempt.** The device trace showed the real chain:
+  the first run wedged inside the engine call, and because that promise never settled its lane was
+  never released, so the second run waited on a lane that would never come free — forever. Lane waits
+  are now bounded (120 s, with a readable error), and any failure drops that worker so the next page
+  builds a fresh engine instead of reusing a dead one.
+- **The engine leaves a trace.** `src/engine/ocrTrace.ts` records the last 60 stages (core chosen,
   worker ready, render, engine call, watchdog) in `localStorage`, because a wedged WASM worker stops
   the WebView from answering at all. The emulator job reads that trace back once the app responds and
   annotates it, so a hang names its stage instead of showing a blank warning.

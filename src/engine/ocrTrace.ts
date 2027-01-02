@@ -6,7 +6,7 @@
  * happen, and the next responsive moment reads them. Cheap, local, and it never throws.
  */
 const KEY = 'pf.ocr.trace';
-const LIMIT = 40;
+const LIMIT = 60;
 
 export interface OcrTraceEntry {
   at: number;

@@ -83,6 +83,8 @@ export async function terminateOcrEngine(): Promise<void> {
  * Claims a free lane for this language set, waiting for one when both are busy. A queue rather than
  * a rejection: the pipeline hands pages over in waves, so a short wait is the normal case.
  */
+const LANE_WAIT_MS = 120_000;
+
 function acquireLane(key: string): Promise<number> {
   const lanes = lanesFor(key);
   const free = lanes.findIndex((lane) => !lane.busy);
@@ -90,18 +92,37 @@ function acquireLane(key: string): Promise<number> {
     lanes[free]!.busy = true;
     return Promise.resolve(free);
   }
-  return new Promise<number>((resolve) => {
+  // Waiting has to end: when a lane is wedged inside a WASM call its release never arrives, and an
+  // unbounded wait parked every later attempt on the screen forever (seen on the device harness).
+  return new Promise<number>((resolve, reject) => {
     const waiter = {
       key,
       resolve: () => {
+        clearTimeout(timer);
         const again = lanes.findIndex((lane) => !lane.busy);
         const index = again >= 0 ? again : 0;
         lanes[index]!.busy = true;
         resolve(index);
       },
     };
+    const timer = setTimeout(() => {
+      const at = waiting.indexOf(waiter);
+      if (at >= 0) waiting.splice(at, 1);
+      traceOcr('lane wait timeout', `${key} after ${Math.round(LANE_WAIT_MS / 1000)}s`);
+      reject(new PdfToolError('OCR_FAILED', 'the text engine is still busy — try again'));
+    }, LANE_WAIT_MS);
     waiting.push(waiter);
   });
+}
+
+/** Drops a worker that stopped answering so the next page starts from a fresh engine. */
+function dropLaneWorker(key: string, index: number): void {
+  const lane = lanesFor(key)[index];
+  if (!lane || !lane.worker) return;
+  const pending = lane.worker;
+  lane.worker = null;
+  traceOcr('worker dropped', `${key} lane ${index}`);
+  pending.then((worker) => worker.terminate()).catch(() => undefined);
 }
 
 function releaseLane(key: string, index: number): void {
@@ -175,7 +196,7 @@ export async function recogniseWithTesseract(
     // WASM worker dies, so without this the screen would sit on "reading text" forever. The budget
     // scales with the pixels the engine has to read.
     const megapixels = (page.width * page.height) / 1_000_000;
-    const budgetMs = Math.max(60_000, Math.round(megapixels * 25_000));
+    const budgetMs = Math.max(120_000, Math.round(megapixels * 45_000));
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     traceOcr('engine call', `${megapixels.toFixed(1)} MPix, budget ${Math.round(budgetMs / 1000)}s`);
     const { data } = await Promise.race([
@@ -199,6 +220,9 @@ export async function recogniseWithTesseract(
       lines: linesFromBlocks(data.blocks),
     };
   } catch (error) {
+    // Whatever went wrong, this worker cannot be trusted with the next page: a wedged WASM call
+    // never answers again, and reusing it is how one bad page turned into a dead screen.
+    dropLaneWorker(key, index);
     if (error instanceof PdfToolError) throw error;
     // A terminated worker is a cancel, not a failure: let the orchestrator decide using the signal.
     throw new PdfToolError('OCR_FAILED', error instanceof Error ? error.message : String(error));

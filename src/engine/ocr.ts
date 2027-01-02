@@ -387,6 +387,7 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
     report(percent / 100, label);
   };
 
+  traceOcr('run begin', `${dpi} dpi, ${(options.pages ?? []).length || 'all'} pages`);
   report?.(0.01, 'Opening the document');
   const source = await loadPdf(bytes, { password: options.password });
   const pageCount = source.getPageCount();
