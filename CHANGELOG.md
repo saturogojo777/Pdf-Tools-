@@ -4,6 +4,47 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.11.0 — 2027-01-02 (`versionCode 19`)
+
+Backlog **B5 part two** — building a form out of a PDF that has none. Fill-only shipped in 1.5.0, and
+until now a flat scan or a plain invoice ended at "No fillable fields" and a suggestion to draw on it.
+
+- **Tap the page to place a field.** The tool has two modes now: Fill fields and Add fields. A flat PDF
+  opens on Add fields by itself. Every tap drops one standard-size box where your finger landed (the
+  box is centred on the tap, so it never hangs off the edge), and the list underneath names it
+  `field_1`, `field_2`, ... until you rename it.
+- **Three kinds, no fake ones.** Text, checkbox and dropdown. A dropdown asks for its choices
+  comma-separated. Signature is deliberately not offered: a signature field without a certificate is a
+  lie, so the screen says so and points at Sign & Annotate.
+- **Real fields, not a picture.** `addFormFields` writes genuine AcroForm entries with pdf-lib, so the
+  saved file can be typed into in Adobe, Xodo or Preview. Coordinates go from the tap, to normalised
+  page space, to PDF points with the origin flip — one code path, so the box you see is the box you get.
+- **Names cannot break the file.** Names are stripped of control characters, trimmed to 60 characters,
+  given a fallback (`field_N`) and de-duplicated with `_2`, `_3` against the document's existing fields.
+  A dropdown with no choices is skipped and counted instead of writing an empty field.
+- **Existing fields are untouched.** Adding to a real form says how many fields are already there, and
+  keeps every one of them.
+- **Immediately fillable.** After a build the screen switches to Fill fields, re-reads the document and
+  lists the new fields, so the next step is typing, not reopening the file.
+
+Design options: **A (shipped)** tap to place on a full-width page with a list of fields underneath;
+**B** a freehand drag-to-size rectangle (precise, but a 40 px drag on a phone is a fight and hits the
+scroll gesture); **C** a form-builder sheet with numbers only (x, y, width, height in millimetres) —
+exact, and exactly what no one wants on a phone. A wins because one tap is the smallest gesture that
+can carry the intent, and the size is adjustable later in any PDF editor.
+
+Verification: `tsc` clean, **391 tests / 50 files** green. `form-builder.test.ts` (5 engine tests)
+reopens the output and checks kind, page, and the coordinates of the tap, then fills and flattens the
+new fields; it also covers name sanitising and de-duplication, off-page clamping, a dropdown without
+choices, an empty build and an impossible page index. `form-tool.test.tsx` gained 3 UI tests: a tap
+places and names a box (including the dropdown-choices field appearing and going away), a build lands
+the fields and makes them fillable without reopening the file, and adding to a real form keeps its
+three existing fields. The touch-target gate rejected the first chips at 44 px, which is why every
+button here is 48 px.
+
+On the device, the emulator route sweep now opens Forms, loads the sample invoice, taps the page,
+builds the field and requires the result sheet to report the addition.
+
 ## 1.10.0 — 2027-01-02 (`versionCode 18`)
 
 Backlog **B2** — personal bookmarks: the other half of navigation. The PDF's own outline has been

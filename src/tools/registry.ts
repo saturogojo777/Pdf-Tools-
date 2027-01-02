@@ -207,13 +207,13 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'forms',
-    title: 'Fill a Form',
+    title: 'Forms',
     short: 'Forms',
-    description: 'Fill real AcroForm fields, then flatten them',
+    description: 'Fill a PDF form, or add real fields to a flat one',
     icon: 'check-circle',
     category: 'Review',
     gradient: 'from-[#22C55E] to-[#0EA5E9]',
-    keywords: ['form', 'fill', 'acroform', 'field', 'checkbox', 'application'],
+    keywords: ['form', 'fill', 'create', 'build', 'acroform', 'field', 'checkbox', 'dropdown', 'application'],
     route: '/tool/forms',
   },
   {

@@ -343,6 +343,171 @@ export async function flattenForm(bytes: ByteArray, options: { password?: string
   };
 }
 
+/** Kind of field the builder can place on a page. Signature fields are not offered: they need a
+ * certificate, and a fake one would be worse than none. */
+export type NewFieldKind = 'text' | 'checkbox' | 'dropdown';
+
+export interface NewFieldSpec {
+  /** What the field is called. Sanitised and de-duplicated before it reaches the PDF. */
+  name: string;
+  kind: NewFieldKind;
+  pageIndex: number;
+  /** Normalised page rect (0..1, top-left origin) — the same space `FormFieldInfo.rect` uses. */
+  rect: { x: number; y: number; width: number; height: number };
+  /** Choices for a dropdown. Ignored for every other kind. */
+  options?: string[];
+}
+
+export interface AddFieldsOptions {
+  password?: string;
+  onProgress?: ProgressReport;
+  fileName?: string;
+}
+
+/** Page boxes in PDF points, read with pdf-lib so it works without a pdf.js worker. */
+export async function readPageBoxes(
+  bytes: ByteArray,
+  password?: string,
+): Promise<{ width: number; height: number }[]> {
+  const doc = await loadPdf(bytes, { password });
+  requirePages(doc);
+  return doc.getPages().map((page) => ({ width: page.getWidth(), height: page.getHeight() }));
+}
+
+/** Field names must be unique, printable and stable; this is what Adobe shows in its field list. */
+function cleanFieldName(raw: string, fallback: string): string {
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  return cleaned || fallback;
+}
+
+/**
+ * Adds real AcroForm fields to a page: text boxes, checkboxes and dropdowns, placed where the user
+ * tapped. The saved file is a normal form — Adobe, Xodo and Preview can type into it afterwards.
+ */
+export async function addFormFields(
+  bytes: ByteArray,
+  specs: NewFieldSpec[],
+  options: AddFieldsOptions = {},
+): Promise<ToolOutput> {
+  if (specs.length === 0) {
+    throw new PdfToolError('INVALID_RANGE', 'Add at least one field before building the form');
+  }
+  const doc = await loadPdf(bytes, { password: options.password });
+  requirePages(doc);
+  const pages = doc.getPages();
+  const form = doc.getForm();
+  const existing = form.getFields().length;
+  const taken = new Set(form.getFields().map((field) => field.getName()));
+
+  const added: NewFieldSpec[] = [];
+  let skipped = 0;
+
+  specs.forEach((spec, index) => {
+    const pageIndex = Math.max(0, Math.min(pages.length - 1, Math.round(spec.pageIndex)));
+    const page = pages[pageIndex]!;
+    const pageWidth = page.getWidth();
+    const pageHeight = page.getHeight();
+
+    // Clamp into the page, then keep a usable minimum so a stray tap cannot create a 1 pt field.
+    const minW = 24 / pageWidth;
+    const minH = 12 / pageHeight;
+    const width = Math.max(minW, Math.min(1 - 0.002, spec.rect.width));
+    const height = Math.max(minH, Math.min(1 - 0.002, spec.rect.height));
+    const x = Math.max(0, Math.min(1 - width, spec.rect.x));
+    const y = Math.max(0, Math.min(1 - height, spec.rect.y));
+
+    const rect = {
+      x: x * pageWidth,
+      y: pageHeight - (y + height) * pageHeight,
+      width: width * pageWidth,
+      height: height * pageHeight,
+    };
+
+    let name = cleanFieldName(spec.name, `field_${index + 1}`);
+    let suffix = 2;
+    while (taken.has(name)) {
+      name = `${cleanFieldName(spec.name, `field_${index + 1}`)}_${suffix}`;
+      suffix += 1;
+    }
+
+    try {
+      if (spec.kind === 'checkbox') {
+        const box = form.createCheckBox(name);
+        box.addToPage(page, rect);
+      } else if (spec.kind === 'dropdown') {
+        const choices = (spec.options ?? []).map((option) => option.trim()).filter(Boolean).slice(0, 40);
+        if (choices.length === 0) {
+          skipped += 1;
+          return;
+        }
+        const dropdown = form.createDropdown(name);
+        dropdown.addOptions(choices);
+        dropdown.addToPage(page, rect);
+      } else {
+        const text = form.createTextField(name);
+        text.addToPage(page, rect);
+      }
+      taken.add(name);
+      added.push({ ...spec, name, pageIndex });
+    } catch {
+      skipped += 1;
+    }
+  });
+
+  if (added.length === 0) {
+    throw new PdfToolError('EMPTY_SELECTION', 'None of those fields could be placed on the page');
+  }
+
+  options.onProgress?.(0.6, 'Drawing the fields');
+  try {
+    form.updateFieldAppearances();
+  } catch {
+    /* older files can fail here; the fields are still real */
+  }
+
+  options.onProgress?.(0.85, 'Saving the form');
+  const out = await savePdf(doc);
+  const base = (options.fileName ?? 'pageforge-form.pdf').replace(/\.pdf$/i, '');
+  const byKind = {
+    text: added.filter((field) => field.kind === 'text').length,
+    checkbox: added.filter((field) => field.kind === 'checkbox').length,
+    dropdown: added.filter((field) => field.kind === 'dropdown').length,
+  };
+  const parts = [
+    byKind.text > 0 ? `${byKind.text} text box${byKind.text === 1 ? '' : 'es'}` : '',
+    byKind.checkbox > 0 ? `${byKind.checkbox} checkbox${byKind.checkbox === 1 ? '' : 'es'}` : '',
+    byKind.dropdown > 0 ? `${byKind.dropdown} dropdown${byKind.dropdown === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+
+  return {
+    bytes: out,
+    fileName: `${base}-form.pdf`,
+    mimeType: 'application/pdf',
+    size: out.byteLength,
+    pageCount: doc.getPageCount(),
+    notes: [
+      `${parts.join(', ')} added${skipped > 0 ? `, ${skipped} skipped` : ''}`,
+      existing > 0
+        ? `The ${existing} field${existing === 1 ? '' : 's'} already in this PDF are untouched — type into the new ones in Adobe, Xodo or Preview`
+        : 'A real form now: Adobe, Xodo and Preview can type into these fields',
+    ],
+    metrics: {
+      added: added.length,
+      skipped,
+      text: byKind.text,
+      checkbox: byKind.checkbox,
+      dropdown: byKind.dropdown,
+      existing,
+      beforeSize: bytes.byteLength,
+      afterSize: out.byteLength,
+    },
+  };
+}
+
 /** True when the page carries at least one Widget annotation and a field name. */
 export function hasWidgets(page: { node: { get: (key: PDFName) => unknown } }): boolean {
   const annots = page.node.get(PDFName.of('Annots'));

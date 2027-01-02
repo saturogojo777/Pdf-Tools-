@@ -17,6 +17,9 @@ beforeEach(async () => {
   localStorage.clear();
   window.location.hash = '/';
   await clearDocuments();
+  // jsdom has no layout: give every element a box so a tap on the page maps to real coordinates.
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 300, height: 420, right: 300, bottom: 420, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
 });
 
 async function openTool() {
@@ -86,12 +89,108 @@ describe('fill a form screen', () => {
     expect(screen.getByTestId('form-tool').textContent).toContain('cannot be edited afterwards');
   });
 
-  it('says so when a PDF has no fields instead of pretending', async () => {
+  it('opens the field builder when a PDF has no fields instead of a dead end', async () => {
     await openTool();
     const sample = await createSamplePdf('invoice');
     await choose(new File([sample.bytes as unknown as BlobPart], 'plain.pdf', { type: 'application/pdf' }));
 
+    // A flat PDF has nothing to fill, so the builder opens by itself.
+    await waitFor(() => expect(screen.getByTestId('build-surface')).toBeTruthy(), { timeout: 8000 });
+    expect(screen.getByTestId('form-mode-build').getAttribute('aria-selected')).toBe('true');
+
+    // Asking for filling anyway still says the truth rather than showing an empty form.
+    fireEvent.click(screen.getByTestId('form-mode-fill'));
     await waitFor(() => expect(screen.getByTestId('form-no-fields')).toBeTruthy(), { timeout: 8000 });
     expect(screen.queryByTestId('form-run')).toBeNull();
+  });
+});
+
+describe('add fields to a flat PDF', () => {
+  async function openBuilder() {
+    await openTool();
+    const sample = await createSamplePdf('invoice');
+    await choose(new File([sample.bytes as unknown as BlobPart], 'blank-invoice.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(screen.getByTestId('build-surface')).toBeTruthy(), { timeout: 8000 });
+  }
+
+  const tap = (x: number, y: number) => {
+    const surface = screen.getByTestId('build-surface');
+    fireEvent.pointerDown(surface, { clientX: x, clientY: y, pointerId: 1 });
+  };
+
+  it('places a box where the page was tapped and names it', async () => {
+    await openBuilder();
+    expect(screen.getByTestId('build-empty')).toBeTruthy();
+    expect((screen.getByTestId('build-run') as HTMLButtonElement).disabled).toBe(true);
+
+    tap(120, 210);
+    await waitFor(() => expect(screen.getByTestId('build-field-0')).toBeTruthy());
+    expect((screen.getByTestId('build-name-0') as HTMLInputElement).value).toBe('field_1');
+    expect(screen.queryByTestId('build-empty')).toBeNull();
+    expect((screen.getByTestId('build-run') as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.change(screen.getByTestId('build-name-0'), { target: { value: 'customer_name' } });
+    expect((screen.getByTestId('build-name-0') as HTMLInputElement).value).toBe('customer_name');
+
+    // A dropdown row asks for its choices; the others do not.
+    fireEvent.change(screen.getByTestId('build-type-0'), { target: { value: 'dropdown' } });
+    await waitFor(() => expect(screen.getByTestId('build-options-0')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('build-type-0'), { target: { value: 'checkbox' } });
+    await waitFor(() => expect(screen.queryByTestId('build-options-0')).toBeNull());
+
+    fireEvent.click(screen.getByTestId('build-remove-0'));
+    await waitFor(() => expect(screen.queryByTestId('build-field-0')).toBeNull());
+    expect(screen.getByTestId('build-empty')).toBeTruthy();
+  });
+
+  it('builds the fields into the PDF and makes them fillable straight away', async () => {
+    await openBuilder();
+
+    // Page 1: a named text box.
+    fireEvent.click(screen.getByTestId('build-kind-chip-text'));
+    tap(140, 160);
+    await waitFor(() => expect(screen.getByTestId('build-field-0')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('build-name-0'), { target: { value: 'customer_name' } });
+
+    // Page 2: a checkbox.
+    fireEvent.click(screen.getByTestId('build-page-next'));
+    fireEvent.click(screen.getByTestId('build-kind-chip-checkbox'));
+    tap(60, 90);
+    await waitFor(() => expect(screen.getByTestId('build-field-1')).toBeTruthy());
+    expect(screen.getByTestId('build-field-1').textContent).toContain('p2');
+
+    fireEvent.click(screen.getByTestId('build-run'));
+    // The result sheet reports what was created, and the drafts clear themselves.
+    await waitFor(() => expect(screen.getByTestId('result-title').textContent).toContain('added'), {
+      timeout: 20000,
+    });
+    expect(screen.getByTestId('result-title').textContent).toContain('1 text box');
+    expect(screen.queryByTestId('build-field-1')).toBeNull();
+
+    // The new fields are part of the document now, so filling them is the next step.
+    await waitFor(() => expect(screen.getByTestId('form-field-customer_name')).toBeTruthy(), {
+      timeout: 20000,
+    });
+    expect(screen.getByTestId('form-page-1')).toBeTruthy();
+  });
+
+  it('keeps existing fields when new ones are added to a real form', async () => {
+    await openTool();
+    await choose(await formFile('rental.pdf'));
+    await waitFor(() => expect(screen.getByTestId('form-field-applicant.name')).toBeTruthy(), { timeout: 8000 });
+
+    fireEvent.click(screen.getByTestId('form-mode-build'));
+    await waitFor(() => expect(screen.getByTestId('build-surface')).toBeTruthy());
+    expect(screen.getByTestId('build-existing-note').textContent).toContain('already has 3 fields');
+
+    tap(150, 300);
+    await waitFor(() => expect(screen.getByTestId('build-field-0')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('build-name-0'), { target: { value: 'signature_date' } });
+    fireEvent.click(screen.getByTestId('build-run'));
+
+    await waitFor(() => expect(screen.getByTestId('form-field-signature_date')).toBeTruthy(), {
+      timeout: 20000,
+    });
+    expect(screen.getByTestId('form-field-applicant.name')).toBeTruthy();
   });
 });

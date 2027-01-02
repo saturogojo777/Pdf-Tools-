@@ -40,7 +40,7 @@ search across pages, zoom/pan and document details. All offline, no account, no 
 | B2 ✅ *fixed 1.10.0* — TOC since 1.3.0, personal named bookmarks per document, purged with the file | Xodo, Adobe, PDF Expert | long documents are navigated by chapter, not page number | **M** |
 | B3 ⚠️ *copy-page-text shipped 1.3.0; drag selection moves to Phase 4* | all of the above | students and office users copy quotes; we already build a text layer for search, so a selectable layer is the natural next step | **M** |
 | B4 ⚠️ *honest label shipped 1.4.0; certificate signing deliberately deferred — needs the user's own certificate and a verified library* | Adobe, PDF Expert | our "sign" is a visible stamp, flattened into the page — legally weaker than a signed field. Should be labelled honestly in the UI until implemented | **M** (label) / **L** (real signing) |
-| B5 ✅ *fixed 1.5.0 (fill-only; field creation deferred)* | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
+| B5 ✅ *fixed 1.5.0 (fill) and 1.11.0 (field creation)* | Adobe (best in class), Xodo | forms are a top-3 reason people install a PDF app | **L** |
 | B6 ✅ *fixed 1.4.0* — highlight + ink, standard PDF annotations or flattened, with undo | Xodo (its strongest area) | markup today is watermark + page numbers only | **L** |
 | B7 ✅ *fixed 1.6.0* — tesseract.js in-app, eng/urd/ara bundled, invisible text layer + `.txt` export | Adobe (paid), Xodo Pro | scanned 239-page files are exactly your sample; without OCR, search and PDF→text return nothing on them | **L** |
 | B8 ✅ *fixed 1.3.0* — page-only invert, persisted with the scroll preference | Xodo, Adobe | evening reading comfort; cheap because the page is already a bitmap | **S** |
@@ -55,7 +55,7 @@ differentiator against Adobe/Xodo.
 
 ## C. Suggested next three steps (in this order)
 
-**1.1.3 → 1.10.0 shipped everything above the line, plus B9, B3, B10 and B2.** (1.6.2 was the device-fix release for
+**1.1.3 → 1.11.0 shipped everything above the line, plus B9, B3, B10, B2 and B5 part two.** (1.6.2 was the device-fix release for
 the four defects the 1.6.1 APK showed on a 347-page scan; 1.7.0 shipped B9 — lossless page images are
 now decoded and re-encoded, so "keep text" can shrink a scan without touching a glyph.) All seven
 planned phases are done: storage
@@ -76,7 +76,9 @@ backlog below, in the order that buys the most for the effort:
    FlateDecode page bitmaps are decoded (predictors 1/2/10–15), downscaled and re-encoded as JPEG,
    CMYK is an explicit opt-in, and skip reasons are reported with counts. Optional follow-up: a
    per-image preview list (option B below) if the counts prove too terse.
-5. **B5 part two — creating form fields in a PDF that has none (M).** Fill-only shipped in 1.5.0.
+5. ~~**B5 part two — creating form fields in a PDF that has none (M).**~~ **Shipped in 1.11.0:** tap the
+   page to drop a text box, checkbox or dropdown, name it, and the saved file carries real AcroForm
+   fields (existing ones untouched).
 6. **B4 — certificate signing (L).** Still deliberately blocked: it needs the user's own certificate
    and a licence-verified library; `@signpdf` has not been verified.
 

@@ -189,6 +189,21 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 13 — B5 part two: build form fields (M) — **DONE in 1.11.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Engine | `addFormFields` in `src/engine/forms.ts` | Text, checkbox and dropdown creation with pdf-lib; normalised page rect → PDF points; name sanitising, de-duplication, off-page clamping, counted skips |
+| Page boxes | `readPageBoxes` | Page width/height from pdf-lib, so the builder does not need a pdf.js worker to know the aspect ratio |
+| Placement | `src/components/forms/FieldBuilder.tsx` | Tap-to-place surface (aspect-matched, page image cached through `useBlobImage`), type chips, page paging, per-field name/type/choices, delete |
+| Tool | `src/tools/FormTool.tsx` | Fill/Add modes, auto-switch to the builder for a flat PDF, re-read after a build so the new fields are fillable immediately |
+
+Design options: **A (shipped)** tap to place with a list underneath; **B** drag-to-size rectangle;
+**C** numeric geometry sheet. A is the smallest gesture that carries the intent.
+
+Verification: `form-builder.test.ts` (5) and `form-tool.test.tsx` (+3); device: route sweep builds a
+field on the emulator and asserts the result sheet.
+
 ### Phase 12 — B2: personal bookmarks (M) — **DONE in 1.10.0**
 
 | Piece | File | What it does |

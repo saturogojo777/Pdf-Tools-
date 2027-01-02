@@ -207,6 +207,71 @@ const PAGE_CACHE_SCENARIO = `(async () => {
 })()`;
 
 /** Runs an in-page scenario and returns its parsed JSON answer, or null when CDP had none. */
+/** B5 part two on-device check: build a real field into a flat PDF, then read the result sheet. */
+const BUILD_FORM_SCENARIO = `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(250);
+    }
+    return null;
+  };
+  const steps = [];
+  const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+
+  location.hash = '#/tool/forms';
+  const sample = await wait(() => document.querySelector('[data-testid="form-sample"]'), 25000);
+  if (!sample) return JSON.stringify({ skipped: 'the forms tool never showed its sample loader', steps });
+  sample.click();
+
+  const surface = await wait(() => document.querySelector('[data-testid="build-surface"]'), 60000);
+  if (!surface) return JSON.stringify({ skipped: 'the builder never opened for the sample PDF', steps });
+  step('builder opened on a flat PDF', true);
+
+  const box = surface.getBoundingClientRect();
+  if (box.width < 5 || box.height < 5) return JSON.stringify({ skipped: 'the placement surface has no size', steps });
+  surface.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: box.left + box.width * 0.4,
+      clientY: box.top + box.height * 0.3,
+    }),
+  );
+
+  const field = await wait(() => document.querySelector('[data-testid="build-field-0"]'), 20000);
+  step('one tap placed a field', Boolean(field));
+  if (!field) return JSON.stringify({ steps, placed: false });
+
+  const input = document.querySelector('[data-testid="build-name-0"]');
+  if (input) {
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setValue.call(input, 'customer_name');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(300);
+  }
+
+  const run = document.querySelector('[data-testid="build-run"]');
+  if (!run) return JSON.stringify({ steps, placed: true, skipped: 'no build button in the footer' });
+  run.click();
+
+  const title = await wait(() => {
+    const node = document.querySelector('[data-testid="result-title"]');
+    return node && (node.textContent || '').includes('added') ? node : null;
+  }, 90000);
+  step('the PDF came back with fields added', Boolean(title), title ? (title.textContent || '').slice(0, 60) : '');
+
+  return JSON.stringify({ steps, placed: true, built: Boolean(title), title: title ? title.textContent : '' });
+})()`;
+
 async function runScenario(evaluate, expression, timeoutMs, title) {
   const response = await evaluate(expression, timeoutMs);
   const raw = response?.result?.result?.value;
@@ -406,6 +471,16 @@ async function main() {
     }
   } else if (savedState) {
     failures.push(`bookmark: ${JSON.stringify(savedState.steps)}`);
+  }
+
+  // B5 part two: build a form out of a flat PDF, on the device.
+  const buildState = await runScenario(evaluate, BUILD_FORM_SCENARIO, 180000, 'Form builder');
+  if (buildState) {
+    if (buildState.built) {
+      annotate('notice', 'Form builder verified on device', (buildState.title || 'fields added').slice(0, 120));
+    } else {
+      failures.push(`form builder: placed=${buildState.placed} built=${buildState.built}`);
+    }
   }
 
   socket.close?.();

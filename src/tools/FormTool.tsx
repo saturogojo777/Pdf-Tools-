@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ToolOutput } from '@/engine/types';
-import { fillForm, flattenForm, readFormFields, type FormFieldInfo, type FormValues } from '@/engine/forms';
+import {
+  addFormFields,
+  fillForm,
+  flattenForm,
+  readFormFields,
+  readPageBoxes,
+  type FormFieldInfo,
+  type FormValues,
+  type NewFieldKind,
+  type NewFieldSpec,
+} from '@/engine/forms';
+import { FieldBuilder, type FieldDraft, type PageBox } from '@/components/forms/FieldBuilder';
 import { pluralize } from '@/lib/format';
 import { usePdfSelection } from '@/hooks/usePdfSelection';
 import { useToolRun } from '@/hooks/useToolRun';
@@ -32,6 +43,11 @@ export function FormTool() {
   const [flatten, setFlatten] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasForm, setHasForm] = useState<boolean | null>(null);
+  // B5 part two: build real fields into a PDF that has none.
+  const [mode, setMode] = useState<'fill' | 'build'>('fill');
+  const [drafts, setDrafts] = useState<FieldDraft[]>([]);
+  const [draftKind, setDraftKind] = useState<NewFieldKind>('text');
+  const [boxes, setBoxes] = useState<PageBox[] | null>(null);
   const running = tool.status === 'running';
 
   useEffect(() => {
@@ -48,6 +64,8 @@ export function FormTool() {
       .then((result) => {
         if (cancelled) return;
         setHasForm(result.hasForm);
+        // A flat PDF has nothing to fill, so open the builder instead of a dead end.
+        if (!result.hasForm) setMode('build');
         setFields(result.fields);
         const initial: FormValues = {};
         for (const field of result.fields) {
@@ -66,6 +84,25 @@ export function FormTool() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+
+  useEffect(() => {
+    if (!file) {
+      setBoxes(null);
+      setDrafts([]);
+      return;
+    }
+    let cancelled = false;
+    void readPageBoxes(file.bytes)
+      .then((sizes) => {
+        if (!cancelled) setBoxes(sizes);
+      })
+      .catch(() => {
+        if (!cancelled) setBoxes(null);
       });
     return () => {
       cancelled = true;
@@ -97,6 +134,49 @@ export function FormTool() {
     }
   };
 
+  /** Places the drafted boxes into the PDF, then switches to filling so they can be typed into. */
+  const runBuild = async () => {
+    if (!file || drafts.length === 0) return;
+    const specs: NewFieldSpec[] = drafts.map((draft) => ({
+      name: draft.name,
+      kind: draft.kind,
+      pageIndex: draft.pageIndex,
+      rect: draft.rect,
+      options: draft.kind === 'dropdown'
+        ? draft.options.split(',').map((option) => option.trim()).filter(Boolean)
+        : undefined,
+    }));
+    const output = await tool.run(async (report) =>
+      addFormFields(file.bytes, specs, {
+        onProgress: report,
+        fileName: file.name.replace(/\.pdf$/i, ''),
+      }),
+    );
+    if (output) {
+      setSheetOpen(true);
+      void actions.rememberInputs([file]);
+      setDrafts([]);
+      setMode('fill');
+      // Re-read the document so the fields that were just created are fillable straight away.
+      setLoading(true);
+      readFormFields(output.bytes)
+        .then((result) => {
+          setHasForm(result.hasForm);
+          setFields(result.fields);
+          const initial: FormValues = {};
+          for (const field of result.fields) {
+            if (field.kind === 'checkbox') initial[field.name] = field.checked;
+            else if (field.kind === 'text' || field.kind === 'dropdown' || field.kind === 'optionlist' || field.kind === 'radio') {
+              initial[field.name] = field.value;
+            }
+          }
+          setValues(initial);
+        })
+        .catch(() => undefined)
+        .finally(() => setLoading(false));
+    }
+  };
+
   const runFlattenOnly = async () => {
     if (!file) return;
     const output = await tool.run(async () =>
@@ -124,12 +204,41 @@ export function FormTool() {
 
   return (
     <ToolScreen
-      title="Fill a Form"
-      subtitle={file ? `${pluralize(fields.length, 'field')} · ${file.name}` : 'AcroForm fields, filled on device'}
+      title="Forms"
+      subtitle={
+        file
+          ? mode === 'build'
+            ? `Building a form · ${file.name}`
+            : `${pluralize(fields.length, 'field')} · ${file.name}`
+          : 'AcroForm fields, built and filled on device'
+      }
       onBack={back}
       testId="form-tool"
       footer={
-        file && hasForm ? (
+        file && mode === 'build' ? (
+          <ToolFooter
+            running={running}
+            progress={tool.progress}
+            label={tool.label}
+            hint={
+              drafts.length === 0
+                ? 'Tap the page above to place the first field'
+                : `${pluralize(drafts.length, 'field')} ready to add`
+            }
+          >
+            <Button
+              label={drafts.length === 0 ? 'Add fields' : `Add ${pluralize(drafts.length, 'field')}`}
+              icon="check-circle"
+              size="lg"
+              fullWidth
+              disabled={running || drafts.length === 0}
+              loading={running}
+              loadingLabel={tool.label || 'Building…'}
+              testId="build-run"
+              onClick={() => void runBuild()}
+            />
+          </ToolFooter>
+        ) : file && hasForm ? (
           <ToolFooter
             running={running}
             progress={tool.progress}
@@ -184,23 +293,74 @@ export function FormTool() {
         <div className="space-y-3">
           <FileSummary file={file} testId="form-file" />
 
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Form mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'fill'}
+              data-testid="form-mode-fill"
+              onClick={() => setMode('fill')}
+              className={`min-h-[48px] rounded-lg text-[12.5px] font-semibold transition-colors ${
+                mode === 'fill' ? 'bg-surface text-ink shadow-card' : 'text-muted'
+              }`}
+            >
+              Fill fields
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'build'}
+              data-testid="form-mode-build"
+              onClick={() => setMode('build')}
+              className={`min-h-[48px] rounded-lg text-[12.5px] font-semibold transition-colors ${
+                mode === 'build' ? 'bg-surface text-ink shadow-card' : 'text-muted'
+              }`}
+            >
+              Add fields
+            </button>
+          </div>
+
           {loading ? (
             <div className="rounded-2xl border border-line bg-surface p-3" data-testid="form-loading">
               <p className="text-[11.5px] text-muted">Reading the form fields…</p>
             </div>
           ) : null}
 
-          {hasForm === false && !loading ? (
+          {mode === 'build' ? (
+            <div className="space-y-3">
+              {hasForm ? (
+                <p
+                  className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] leading-4 text-muted"
+                  data-testid="build-existing-note"
+                >
+                  This PDF already has {pluralize(fields.length, 'field')}. Anything you place here is
+                  added next to them and the existing ones stay as they are.
+                </p>
+              ) : null}
+              <FieldBuilder
+                bytes={file.bytes}
+                pageCount={Math.max(1, file.pageCount)}
+                boxes={boxes}
+                drafts={drafts}
+                onChange={setDrafts}
+                kind={draftKind}
+                onKindChange={setDraftKind}
+              />
+              {running ? <RunningPanel progress={tool.progress} label={tool.label} /> : null}
+            </div>
+          ) : null}
+
+          {mode === 'fill' && hasForm === false && !loading ? (
             <EmptyState
               icon="info"
               title="No fillable fields"
-              description="This PDF was not built as a form. Sign & Annotate can place text on any page instead, and the answer is saved in the document."
+              description="This PDF was not built as a form. Switch to Add fields to place text boxes, checkboxes and dropdowns on the page, or use Sign & Annotate for a flat answer."
               compact
               testId="form-no-fields"
             />
           ) : null}
 
-          {hasForm ? (
+          {mode === 'fill' && hasForm ? (
             <>
               {grouped.map(([pageIndex, pageFields]) => (
                 <section
