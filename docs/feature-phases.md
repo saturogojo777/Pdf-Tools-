@@ -195,6 +195,7 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 |---|---|---|
 | Resolution | `OCR_DPI`, `OCR_QUALITY` in `src/engine/ocr.ts` | 150/200/300 dpi, 200 default; each step explained by its pixel cost |
 | Pipeline | wave loop in `ocrPdf` | `OCR_MAX_LANES = 2`, waves of `lanes` pages, ordered write-back, `allSettled` so a failed lane cannot leak its sibling's canvas |
+| Lane sizing | `defaultLaneCount` in `ocr.ts` | Half the real core count, capped at 2 — two lanes starve a two-core phone's UI thread |
 | Timing | `pageDurations` → notes + metrics | `1.4 s per page at 200 dpi on 2 lanes — measured on this device` |
 | Worker pool | `src/engine/ocrTesseract.ts` | Up to two workers per language set, fair queue, per-lane progress sinks, all terminated on cancel |
 | Watchdog | `Promise.race` in `ocrTesseract` | 90 s floor, scaled by megapixels; a dead WASM worker fails loudly instead of hanging |

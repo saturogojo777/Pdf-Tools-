@@ -52,6 +52,24 @@ export const OCR_MAX_LANES = 2;
 const LANE_MIN_PAGES = 4;
 
 /**
+ * How many recognition lanes to use when the caller does not say.
+ *
+ * A lane is a WASM worker at full tilt, and the device harness found the hard edge of that: two
+ * lanes on a two-core emulator starved the WebView's own thread, so the screen stopped answering
+ * while the engine worked. Half the cores, capped at two, keeps the UI alive.
+ */
+export function defaultLaneCount(pageCount: number, hardwareConcurrency?: number): number {
+  if (pageCount < LANE_MIN_PAGES) return 1;
+  const cores =
+    hardwareConcurrency ??
+    (typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : LANE_MIN_PAGES);
+  if (!cores || cores < 4) return 1;
+  return Math.min(OCR_MAX_LANES, Math.floor(cores / 2));
+}
+
+/**
  * Races a promise against the cancel signal. Cancel is a user action, so it has to win even when the
  * engine itself is stuck inside a WASM call that will never settle.
  */
@@ -413,10 +431,7 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
 
   const lanes = Math.max(
     1,
-    Math.min(
-      OCR_MAX_LANES,
-      Math.round(options.concurrency ?? (requested.length >= LANE_MIN_PAGES ? OCR_MAX_LANES : 1)),
-    ),
+    Math.min(OCR_MAX_LANES, Math.round(options.concurrency ?? defaultLaneCount(requested.length))),
   );
   const pageDurations: number[] = [];
 

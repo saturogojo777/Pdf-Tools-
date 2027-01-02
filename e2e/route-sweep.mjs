@@ -399,7 +399,12 @@ const OCR_PREFLIGHT = `(async () => {
     worker = 'worker threw: ' + (error && error.message ? error.message : String(error));
   }
 
-  return JSON.stringify({ served, worker });
+  return JSON.stringify({
+    served,
+    worker,
+    cores: navigator.hardwareConcurrency || 0,
+    memory: navigator.deviceMemory || 0,
+  });
 })()`;
 
 const ocrSpeedScenario = (qualityId) => `(async () => {
@@ -430,11 +435,20 @@ const ocrSpeedScenario = (qualityId) => `(async () => {
   const firstPage = await wait(() => document.querySelector('[data-testid="ocr-page-0"]'), 60000);
   if (!firstPage) return JSON.stringify({ steps, skipped: 'the page grid never appeared' });
 
-  // The sample has a text layer, so its pages start switched off. Include one page to measure the engine.
+  // Measure exactly one page: a six-page run on a software-rendered emulator is minutes of work and
+  // tells us nothing the first page does not.
+  const chips = Array.from(document.querySelectorAll('[data-testid^="ocr-page-"]'));
+  for (const chip of chips.slice(1)) {
+    if (chip.getAttribute('aria-pressed') === 'true') {
+      chip.click();
+      await sleep(150);
+    }
+  }
   if (firstPage.getAttribute('aria-pressed') === 'false') {
     firstPage.click();
-    await sleep(600);
+    await sleep(300);
   }
+  step('one page selected', chips.length >= 1, chips.length + ' page chips');
   const run = await wait(() => {
     const button = document.querySelector('[data-testid="ocr-run"]');
     return button && !button.disabled ? button : null;
@@ -732,7 +746,11 @@ async function main() {
   if (typeof preflightRaw === 'string') {
     try {
       const preflight = JSON.parse(preflightRaw);
-      annotate('notice', 'OCR runtime on device', `${(preflight.served || []).join(' · ')} — worker: ${preflight.worker}`.slice(0, 900));
+      annotate(
+        'notice',
+        'OCR runtime on device',
+        `${(preflight.served || []).join(' · ')} — worker: ${preflight.worker} · ${preflight.cores} cores, ${preflight.memory || '?'} GB`.slice(0, 900),
+      );
     } catch (error) {
       annotate('warning', 'OCR runtime check unreadable', String(preflightRaw).slice(0, 200));
     }

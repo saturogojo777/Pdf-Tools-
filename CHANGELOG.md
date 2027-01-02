@@ -14,7 +14,10 @@ break.
   per page and tesseract's cost scales with pixels. 200 dpi is the floor where normal 10-12 pt print
   survives, at **56% of Sharp's pixels**; 150 dpi is there for dense typed pages. The screen says
   exactly that instead of a vague "quality" label, and shows the current dpi next to the chips.
-- **Two recognition lanes.** Four pages or more are read on two lanes: each lane renders its own page
+- **Two recognition lanes, but only on a phone that can spare them.** Four pages or more are read on
+  two lanes when the device reports at least four cores; a two- or three-core phone stays on one,
+  because the harness showed two WASM workers at full tilt starving the WebView's own thread until the
+  screen stopped answering. Lanes: each lane renders its own page
   and runs its own tesseract worker (its own WASM heap), and results are written back in page order
   whatever order the lanes finish in. Two is the ceiling on purpose — two 200 dpi A4 canvases plus two
   WASM heaps is what a mid-range phone survives.
@@ -50,15 +53,16 @@ break.
 - **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
   measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
 
-Verification: `tsc` clean, **411 tests / 50 files** green. Seven new engine tests pin the behaviour:
+Verification: `tsc` clean, **412 tests / 50 files** green. Seven new engine tests pin the behaviour:
 200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
 while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
 an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
 a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
 lane's bitmap was never released when the other lane threw), progress stays monotonic and under 40
 reports for 404 logger events, and Cancel resolves in under two seconds against a recogniser that
-never settles. Four tests cover the trace (order, 60-entry cap, storage that throws, unreadable data), and four cover
-the model probe (exact URL, all present, the missing language named and retried, one probe per set).
+never settles. Four tests cover the trace (order, 60-entry cap, storage that throws, unreadable data), four cover the
+model probe (exact URL, all present, the missing language named and retried, one probe per set), and one
+pins the lane count against the real core count (2 cores → 1 lane, 4+ → 2, short documents → 1).
 Two UI tests cover the resolution chips and the measured line in the result. The
 emulator job measures the real engine at Fast and again at Balanced, annotating each measured seconds
 per page.

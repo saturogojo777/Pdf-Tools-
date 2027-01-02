@@ -6,6 +6,7 @@ import {
   ocrPdf,
   OCR_DPI,
   OCR_MAX_LANES,
+  defaultLaneCount,
   ocrTextOutput,
   textLayerText,
   winAnsiSafe,
@@ -299,6 +300,7 @@ describe('ocrPdf speed controls', () => {
 
     const result = await ocrPdf(await fourPages(), {
       languages: ['eng'],
+      concurrency: 2,
       deps: {
         render: async (_bytes, pageIndex) => {
           inFlight += 1;
@@ -380,6 +382,17 @@ describe('ocrPdf speed controls', () => {
     expect(result.metrics?.averageMs as number).toBeGreaterThan(0);
     expect(result.notes.join(' ')).toMatch(/s per page at 200 dpi/);
     expect(result.notes.join(' ')).toContain('measured on this device');
+  });
+
+  it('sizes the lane count from the real core count', () => {
+    // Two WASM lanes on a two-core phone starve the WebView thread; the screen must stay alive.
+    expect(defaultLaneCount(6, 2)).toBe(1);
+    expect(defaultLaneCount(6, 3)).toBe(1);
+    expect(defaultLaneCount(6, 4)).toBe(2);
+    expect(defaultLaneCount(6, 8)).toBe(2);
+    expect(defaultLaneCount(8, 16)).toBe(2);
+    // A short document never gets a second lane, however many cores it has.
+    expect(defaultLaneCount(3, 8)).toBe(1);
   });
 
   it('coalesces engine progress so the screen is not re-rendered hundreds of times a second', async () => {
