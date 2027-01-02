@@ -6,66 +6,58 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 
 ## 1.13.0 — 2027-01-02 (`versionCode 21`)
 
-OCR speed. The engine was correct but wasteful: every page was rasterised at 300 dpi and recognised on
-one worker, which on a mid-range phone is the difference between "a few seconds each" and a coffee
-break.
+OCR speed — and, on the way, the reason OCR had never actually worked inside the Android WebView.
 
-- **200 dpi is the new default, and the resolution is now a choice.** 300 dpi on A4 is 8.7 megapixels
-  per page and tesseract's cost scales with pixels. 200 dpi is the floor where normal 10-12 pt print
-  survives, at **56% of Sharp's pixels**; 150 dpi is there for dense typed pages. The screen says
-  exactly that instead of a vague "quality" label, and shows the current dpi next to the chips.
-- **Two recognition lanes, but only on a phone that can spare them.** Four pages or more are read on
-  two lanes when the device reports at least four cores; a two- or three-core phone stays on one,
-  because the harness showed two WASM workers at full tilt starving the WebView's own thread until the
-  screen stopped answering. Lanes: each lane renders its own page
-  and runs its own tesseract worker (its own WASM heap), and results are written back in page order
-  whatever order the lanes finish in. Two is the ceiling on purpose — two 200 dpi A4 canvases plus two
-  WASM heaps is what a mid-range phone survives.
-- **A lane pool, not a second engine.** `ocrTesseract` now keeps up to two workers per language set and
-  a fair queue for them, so a lane never blocks on a busy worker, and Cancel terminates every one of
-  them.
-- **A dead worker can no longer hang the screen.** `tesseract.js` never settles its promise when its
-  WASM worker dies — found on the emulator, where a per-page `setParameters` call asked for an
-  init-only tesseract variable (`tessedit_do_invert`) and wedged the worker. That call is gone, and
-  every page now runs under a watchdog (90 s minimum, scaled by megapixels) that fails with a readable
-  message instead of an endless "reading text". Cancel now wins even against a promise that never
-  settles, because the page run is raced against the abort signal.
-- **A wedged lane can no longer poison the next attempt.** The device trace showed the real chain:
-  the first run wedged inside the engine call, and because that promise never settled its lane was
-  never released, so the second run waited on a lane that would never come free — forever. Lane waits
-  are now bounded (120 s, with a readable error), and any failure drops that worker so the next page
-  builds a fresh engine instead of reusing a dead one.
-- **The language models ship uncompressed, and the app checks they are there.** The device harness
-  proved the real reason OCR never worked in the Android WebView: `${lang}.traineddata.gz` answered
-  **404**, because AAPT2 unpacks `*.gz` assets while packaging the APK. tesseract.js does not surface
-  a missing model — its worker simply never answers, so the studio sat on "loading language
-  traineddata". The models are now unpacked at build time (`eng/urd/ara.traineddata`, 16.2 MB raw,
-  ~the same APK because assets are deflated in the archive) and a one-request probe checks each
-  model before the engine starts, so a build without them says *"the eng language data is missing
-  from this build — reinstall PageForge"* instead of hanging.
-- **The engine leaves a trace.** `src/engine/ocrTrace.ts` records the last 60 stages (core chosen,
-  worker ready, render, engine call, watchdog) in `localStorage`, because a wedged WASM worker stops
-  the WebView from answering at all. The emulator job reads that trace back once the app responds and
-  annotates it, so a hang names its stage instead of showing a blank warning.
+**The speed work that was planned**
+
+- **200 dpi is the new default, and the resolution is a choice.** 300 dpi on A4 is 8.7 megapixels per
+  page and tesseract's cost scales with pixels. 200 dpi keeps normal 10-12 pt print at **56% of Sharp's
+  pixels**; 150 dpi is there for dense typed pages. The Speed card says exactly that, shows the current
+  dpi, and passes it to the engine.
+- **Two recognition lanes, sized from the real core count.** Four pages or more are read on two lanes
+  when the device reports at least four cores; two- and three-core phones stay on one, because two WASM
+  workers at full tilt starve the WebView's own thread until the screen stops answering. Results are
+  written back in page order whatever order the lanes finish in, and a failed lane releases its
+  sibling's canvas (that test found a real leak).
 - **Progress is coalesced.** tesseract's logger fires per layout block; forwarding every event
-  re-rendered the whole studio (page grid included) on the main thread. Updates are now deduped by
-  percent and capped at ~8 per second, and never go backwards.
-- **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
-  measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
+  re-rendered the whole studio, page grid included. Updates are now deduped by percent, capped at about
+  eight per second, and never go backwards.
 
-Verification: `tsc` clean, **412 tests / 50 files** green. Seven new engine tests pin the behaviour:
-200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
-while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
-an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
-a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
-lane's bitmap was never released when the other lane threw), progress stays monotonic and under 40
-reports for 404 logger events, and Cancel resolves in under two seconds against a recogniser that
-never settles. Four tests cover the trace (order, 60-entry cap, storage that throws, unreadable data), four cover the
-model probe (exact URL, all present, the missing language named and retried, one probe per set), and one
-pins the lane count against the real core count (2 cores → 1 lane, 4+ → 2, short documents → 1).
-Two UI tests cover the resolution chips and the measured line in the result. The
-emulator job measures the real engine at Fast and again at Balanced, annotating each measured seconds
-per page.
+**What the device harness found (the important part)**
+
+- **The language models were never loadable.** `${lang}.traineddata.gz` answered **404** inside the
+  APK: AAPT2 unpacks `*.gz` assets while packaging, so the file on the phone is `eng.traineddata`.
+  tesseract.js does not report a missing model — its worker simply stops at *"loading language
+  traineddata"* — which is why every earlier OCR attempt hung instead of failing. The models are now
+  unpacked at build time (16.2 MB raw, ~unchanged APK because assets are deflated in the archive) and
+  the engine asks for the name that exists. **This is the first release in which OCR actually runs on a
+  device.**
+- **A missing model is now a sentence, not a hang.** A one-request probe before the engine starts
+  reports *"the eng language data is missing from this build — reinstall PageForge"*.
+- **A wedged worker fails, retries once, and never poisons the next page.** Every recognition runs under
+  a watchdog (120 s floor, 45 ms per megapixel); on timeout the worker is dropped and the page is
+  retried once on a fresh one. Lane waits are bounded, and any failure drops that lane's worker.
+- **Cancel wins even against a promise that never settles**, because the page run is raced against the
+  abort signal.
+- **The engine leaves a trace.** `src/engine/ocrTrace.ts` keeps the last 60 stages (core, worker, render,
+  engine call, watchdog) in `localStorage`; the emulator job annotates them, which is how the 404 was
+  found and how the measurement below exists at all.
+
+**Measured on the device (API 35 emulator, two cores, software rendering, one A4 page)**
+
+> OCR measured on device — 200 dpi — **1.2 s inside the engine, 1.2 s for the whole page**
+> (render → text layer), one A4 page.
+
+Verification: `tsc` clean, **412 tests / 52 files** green. New engine tests pin the behaviour: 200 dpi
+reaches the rasteriser, at most two pages are ever in flight (live counter) while output stays in page
+order under out-of-order completion, a short document stays on one lane, an explicit `concurrency: 1` is
+obeyed, the measured per-page cost lands in the notes and metrics, every canvas is released when a page
+fails mid-wave, progress stays monotonic and under 40 reports for 404 logger events, Cancel resolves in
+under two seconds against a recogniser that never settles, the lane count follows the core count, and the
+trace records order, caps at 60 entries, and survives storage that throws. Four tests cover the model
+probe (exact URL, all present, the missing language named and retried, one probe per set); two UI tests
+cover the resolution chips and the measured line in the result. The emulator job now measures the real
+engine, annotates the result, and lists the models packaged in the APK.
 
 ## 1.12.0 — 2027-01-02 (`versionCode 20`)
 

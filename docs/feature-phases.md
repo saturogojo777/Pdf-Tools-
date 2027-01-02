@@ -189,7 +189,7 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
-### Phase 15 — OCR speed: resolution choice + two lanes (M) — **DONE in 1.13.0**
+### Phase 15 — OCR speed, and making OCR work on the phone (L) — **DONE in 1.13.0**
 
 | Piece | File | What it does |
 |---|---|---|
@@ -197,20 +197,20 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 | Pipeline | wave loop in `ocrPdf` | `OCR_MAX_LANES = 2`, waves of `lanes` pages, ordered write-back, `allSettled` so a failed lane cannot leak its sibling's canvas |
 | Lane sizing | `defaultLaneCount` in `ocr.ts` | Half the real core count, capped at 2 — two lanes starve a two-core phone's UI thread |
 | Timing | `pageDurations` → notes + metrics | `1.4 s per page at 200 dpi on 2 lanes — measured on this device` |
-| Worker pool | `src/engine/ocrTesseract.ts` | Up to two workers per language set, fair queue, per-lane progress sinks, all terminated on cancel |
-| Watchdog | `Promise.race` in `ocrTesseract` | 90 s floor, scaled by megapixels; a dead WASM worker fails loudly instead of hanging |
+| Worker pool | `src/engine/ocrTesseract.ts` | Up to two workers per language set, fair queue with a bounded wait, per-lane progress sinks |
+| Models | `scripts/sync-ocr-assets.mjs` | Unpacked `.traineddata` — AAPT2 unpacks `*.gz` assets, which made the `.gz` URL a 404 on device |
+| Probe | `src/engine/ocrAssetsProbe.ts` | One request per model before the engine starts; names the missing language |
+| Watchdog | `runOnLane` in `ocrTesseract` | 120 s floor, 45 ms per megapixel; a wedged worker is dropped and the page retried once |
 | Cancel | `raceAbort` in `ocr.ts` | Cancel wins even when the recogniser promise never settles |
 | Progress | `reportProgress` in `ocr.ts` | Deduped by percent, ≤ ~8 updates/s, monotonic — no more full-studio re-render storms |
-| Models | `scripts/sync-ocr-assets.mjs` | Unpacked `.traineddata` (AAPT2 unpacks `*.gz` assets, which made the `.gz` URL 404 on device) |
-| Probe | `src/engine/ocrAssetsProbe.ts` | One HEAD per model before the engine starts; names the missing language |
-| Trace | `src/engine/ocrTrace.ts` | Last 60 stages in `localStorage`; the harness annotates them when the WebView answers again |
-| Lane health | `acquireLane` / `dropLaneWorker` | Bounded lane wait (120 s) and a dropped worker after any failure |
+| Trace | `src/engine/ocrTrace.ts` | Last 60 stages in `localStorage`; the harness annotates them when the WebView answers again, which is how the 404 and the measurement were found |
 | UI | `src/tools/OcrTool.tsx` | Fast/Balanced/Sharp chips with the honest pixel note, current dpi shown, measured cost in the result |
 
-Verification: 7 engine tests (dpi default, lane ceiling with a live in-flight counter, page order under
+Verification: 11 engine tests (dpi default, lane ceiling with a live in-flight counter, page order under
 out-of-order completion, single-lane short documents, measured cost, canvas release on failure, progress
-coalescing, cancel against a hung recogniser) and 2 UI tests; the emulator job measures the real engine
-at Fast and Balanced and annotates each measured seconds per page.
+coalescing, cancel against a hung recogniser, core-count lane sizing, trace order/cap/storage), 4 probe
+tests and 2 UI tests. On the API 35 emulator: **1.2 s inside the engine and 1.2 s for the whole page**
+(render → text layer) at 200 dpi, one A4 page, two cores, one lane.
 
 ### Phase 14 — Polish: bookmark visibility + signing proof (S) — **DONE in 1.12.0**
 

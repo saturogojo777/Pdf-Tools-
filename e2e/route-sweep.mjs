@@ -355,7 +355,7 @@ const SIGN_SCENARIO = `(async () => {
  */
 const OCR_PREFLIGHT = `(async () => {
   const base = new URL('tesseract/', document.baseURI).href;
-  const files = ['worker.min.js', 'core/tesseract-core-simd-lstm.wasm.js', 'lang/eng.traineddata.gz'];
+  const files = ['worker.min.js', 'core/tesseract-core-simd-lstm.wasm.js', 'lang/eng.traineddata'];
   const served = [];
   for (const file of files) {
     try {

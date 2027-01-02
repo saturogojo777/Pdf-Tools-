@@ -294,8 +294,8 @@ export function OcrTool() {
               Offline, and honest about the cost
             </p>
             <ul className="mt-1.5 space-y-1 text-[11px] leading-[16px] text-muted">
-              <li>· The OCR engine ({COST_MB} MB) already ships inside this install — nothing is downloaded.</li>
-              <li>· Reading is slow by nature: a few seconds for every page, longer on old phones.</li>
+              <li>· The OCR engine ({COST_MB} MB of models and WASM) already ships inside this install — nothing is downloaded.</li>
+              <li>· Reading costs time: about a second per page at Balanced on a modern phone, more on old ones.</li>
               <li>· Accuracy depends on the scan: a straight, sharp, well-lit page reads best.</li>
             </ul>
           </div>

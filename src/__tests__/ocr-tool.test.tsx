@@ -92,7 +92,7 @@ describe('OCR studio', () => {
     const cost = screen.getByTestId('ocr-cost').textContent ?? '';
     expect(cost).toMatch(/MB/);
     expect(cost).toMatch(/nothing is downloaded/i);
-    expect(cost).toMatch(/slow by nature/i);
+    expect(cost).toMatch(/about a second per page at Balanced/i);
     expect(screen.queryByTestId('ocr-run')).toBeNull();
   });
 
