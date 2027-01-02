@@ -12,9 +12,21 @@ import { linesFromBlocks, type OcrLang, type OcrPageImage, type OcrPageText } fr
 
 const ASSET_BASE = `${import.meta.env.BASE_URL}tesseract/`;
 
-let workerPromise: Promise<Tesseract.Worker> | null = null;
-let workerLanguages = '';
-let progressSink: ((fraction: number, label?: string) => void) | null = null;
+interface Lane {
+  worker: Promise<Tesseract.Worker> | null;
+  /** Live progress callback for the page this lane is reading right now. */
+  sink: ((fraction: number, label?: string) => void) | null;
+  busy: boolean;
+}
+
+/**
+ * Two lanes, not a pool of ten: each tesseract worker is its own WASM heap, and two heaps plus two
+ * 200 dpi A4 canvases is what a mid-range phone survives. Lanes are keyed by the language set
+ * because a worker is bound to its traineddata at creation.
+ */
+const OCR_MAX_LANES = 2;
+const lanesByLanguage = new Map<string, Lane[]>();
+const waiting: { key: string; resolve: () => void }[] = [];
 let simdChoice: Promise<string> | null = null;
 
 /** Picks the smallest WASM core this phone can actually run. */
@@ -37,17 +49,27 @@ function friendlyStatus(status: string | undefined): string | undefined {
   return undefined;
 }
 
+function lanesFor(key: string): Lane[] {
+  const existing = lanesByLanguage.get(key);
+  if (existing) return existing;
+  const created: Lane[] = Array.from({ length: OCR_MAX_LANES }, () => ({ worker: null, sink: null, busy: false }));
+  lanesByLanguage.set(key, created);
+  return created;
+}
+
 async function terminateWorker(): Promise<void> {
-  const pending = workerPromise;
-  workerPromise = null;
-  workerLanguages = '';
-  progressSink = null;
-  if (!pending) return;
-  try {
-    const worker = await pending;
-    await worker.terminate();
-  } catch {
-    /* already gone */
+  const pending = [...lanesByLanguage.values()].flatMap((lanes) =>
+    lanes.map((lane) => lane.worker).filter((value): value is Promise<Tesseract.Worker> => Boolean(value)),
+  );
+  lanesByLanguage.clear();
+  for (const entry of waiting.splice(0)) entry.resolve();
+  for (const promise of pending) {
+    try {
+      const worker = await promise;
+      await worker.terminate();
+    } catch {
+      /* already gone */
+    }
   }
 }
 
@@ -56,15 +78,51 @@ export async function terminateOcrEngine(): Promise<void> {
   await terminateWorker();
 }
 
-async function getWorker(languages: OcrLang[]): Promise<Tesseract.Worker> {
-  const languageString = languages.join('+');
-  if (workerPromise && workerLanguages === languageString) return workerPromise;
+/**
+ * Claims a free lane for this language set, waiting for one when both are busy. A queue rather than
+ * a rejection: the pipeline hands pages over in waves, so a short wait is the normal case.
+ */
+function acquireLane(key: string): Promise<number> {
+  const lanes = lanesFor(key);
+  const free = lanes.findIndex((lane) => !lane.busy);
+  if (free >= 0) {
+    lanes[free]!.busy = true;
+    return Promise.resolve(free);
+  }
+  return new Promise<number>((resolve) => {
+    const waiter = {
+      key,
+      resolve: () => {
+        const again = lanes.findIndex((lane) => !lane.busy);
+        const index = again >= 0 ? again : 0;
+        lanes[index]!.busy = true;
+        resolve(index);
+      },
+    };
+    waiting.push(waiter);
+  });
+}
 
-  await terminateWorker();
-  workerLanguages = languageString;
-  workerPromise = (async () => {
+function releaseLane(key: string, index: number): void {
+  const lanes = lanesByLanguage.get(key);
+  if (!lanes) return;
+  const lane = lanes[index];
+  if (lane) {
+    lane.busy = false;
+    lane.sink = null;
+  }
+  // Hand the freed lane to whoever has been waiting longest for this language set.
+  const next = waiting.findIndex((entry) => entry.key === key);
+  if (next >= 0) {
+    const [waiter] = waiting.splice(next, 1);
+    waiter?.resolve();
+  }
+}
+
+function createLaneWorker(key: string, index: number): Promise<Tesseract.Worker> {
+  return (async () => {
     const core = await coreFile();
-    return Tesseract.createWorker(languageString, 1, {
+    return Tesseract.createWorker(key, 1, {
       workerPath: `${ASSET_BASE}worker.min.js`,
       corePath: `${ASSET_BASE}core/${core}`,
       langPath: `${ASSET_BASE}lang`,
@@ -72,30 +130,48 @@ async function getWorker(languages: OcrLang[]): Promise<Tesseract.Worker> {
       // The worker script is same-origin; a blob URL would only make CSP stricter for no gain.
       workerBlobURL: false,
       logger: (message: { status?: string; progress?: number }) => {
-        if (!progressSink) return;
+        const sink = lanesByLanguage.get(key)?.[index]?.sink;
+        if (!sink) return;
         const value = typeof message.progress === 'number' ? message.progress : 0;
-        progressSink(value, friendlyStatus(message.status));
+        sink(value, friendlyStatus(message.status));
       },
     });
   })();
+}
 
+async function getLaneWorker(key: string, index: number): Promise<Tesseract.Worker> {
+  const lane = lanesFor(key)[index];
+  if (!lane) throw new PdfToolError('OCR_UNAVAILABLE', 'No free OCR lane');
+  if (!lane.worker) lane.worker = createLaneWorker(key, index);
   try {
-    return await workerPromise;
+    return await lane.worker;
   } catch (error) {
-    await terminateWorker();
+    lane.worker = null;
     throw new PdfToolError('OCR_UNAVAILABLE', error instanceof Error ? error.message : String(error));
   }
 }
 
-/** Recognises one already-rasterised page. */
+/** Recognises one already-rasterised page on a free lane. */
 export async function recogniseWithTesseract(
   page: OcrPageImage,
   languages: OcrLang[],
   onPageProgress: (fraction: number, label?: string) => void,
 ): Promise<OcrPageText> {
-  const worker = await getWorker(languages);
-  progressSink = onPageProgress;
+  const key = languages.join('+');
+  const index = await acquireLane(key);
+  const lane = lanesFor(key)[index];
+  if (lane) lane.sink = onPageProgress;
   try {
+    const worker = await getLaneWorker(key, index);
+    // These parameters skip work tesseract would otherwise repeat on every page:
+    //  - tessedit_do_invert=0: the rasteriser already paints black-on-white paper.
+    //  - user_defined_dpi: stops the engine guessing a resolution from the bitmap.
+    //  - preserve_interword_spaces=1: keeps word gaps in the text export instead of collapsing them.
+    await worker.setParameters({
+      tessedit_do_invert: '0',
+      user_defined_dpi: String(Math.round(page.dpi ?? 200)),
+      preserve_interword_spaces: '1',
+    });
     const { data } = await worker.recognize(page.image as Parameters<Tesseract.Worker['recognize']>[0], {}, {
       text: true,
       blocks: true,
@@ -110,6 +186,6 @@ export async function recogniseWithTesseract(
     // A terminated worker is a cancel, not a failure: let the orchestrator decide using the signal.
     throw new PdfToolError('OCR_FAILED', error instanceof Error ? error.message : String(error));
   } finally {
-    progressSink = null;
+    releaseLane(key, index);
   }
 }

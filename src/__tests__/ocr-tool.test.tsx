@@ -186,4 +186,46 @@ describe('OCR studio', () => {
     expect(screen.getByTestId('tool-error').textContent).toContain('No readable text found');
     expect(screen.queryByTestId('ocr-summary')).toBeNull();
   });
+
+  it('offers the three scan resolutions and passes the chosen one to the engine', async () => {
+    ocrPdf.mockImplementation(async (_bytes: Uint8Array, options: { dpi: number }) => {
+      expect(options.dpi).toBe(150);
+      return fakeResult();
+    });
+
+    await openTool();
+    await choose(await scanFile());
+    await waitFor(() => expect(screen.getByTestId('ocr-quality-dpi')).toBeTruthy(), { timeout: 8000 });
+
+    // Balanced is the default, because that is the one that keeps normal print intact.
+    expect(screen.getByTestId('ocr-quality-balanced').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('ocr-quality-dpi').textContent).toContain('200');
+    expect(screen.getByTestId('ocr-quality-note').textContent).toContain('56%');
+
+    fireEvent.click(screen.getByTestId('ocr-quality-fast'));
+    await waitFor(() => expect(screen.getByTestId('ocr-quality-dpi').textContent).toContain('150'));
+    expect(screen.getByTestId('ocr-quality-fast').getAttribute('aria-selected')).toBe('true');
+
+    await waitFor(() => expect(screen.getByTestId('ocr-page-0').getAttribute('aria-pressed')).toBe('false'));
+    fireEvent.click(screen.getByTestId('ocr-run'));
+    await waitFor(() => expect(screen.getByTestId('ocr-summary')).toBeTruthy(), { timeout: 8000 });
+  });
+
+  it('shows the measured seconds per page in the result', async () => {
+    ocrPdf.mockImplementation(async () => ({
+      ...fakeResult(),
+      notes: [
+        ...fakeResult().notes,
+        '1.4 s per page at 200 dpi on 2 lanes — measured on this device',
+      ],
+    }));
+
+    await openTool();
+    await choose(await scanFile());
+    await waitFor(() => expect(screen.getByTestId('ocr-page-0').getAttribute('aria-pressed')).toBe('false'));
+    fireEvent.click(screen.getByTestId('ocr-run'));
+
+    await waitFor(() => expect(screen.getByTestId('result-sheet')).toBeTruthy(), { timeout: 8000 });
+    expect(screen.getByTestId('result-sheet').textContent).toContain('s per page at 200 dpi');
+  });
 });

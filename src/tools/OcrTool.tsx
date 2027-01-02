@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   OCR_ASSET_BYTES,
+  OCR_DPI,
   OCR_LANGUAGES,
+  OCR_QUALITY,
   ocrPdf,
   ocrTextOutput,
   stopOcrEngine,
   type OcrLang,
+  type OcrQuality,
   type OcrResult,
 } from '@/engine/ocr';
 import { detectScannedPages, type ScanProbe } from '@/engine/ocrRender';
@@ -34,6 +37,12 @@ import { ErrorBanner, FileSummary, Rejections, RunningPanel, SampleButton, ToolF
 
 type PageStatus = 'text' | 'scan' | 'queued' | 'running' | 'done' | 'empty';
 
+const QUALITY_DPI: Record<OcrQuality, number> = {
+  fast: OCR_QUALITY[0].dpi,
+  balanced: OCR_QUALITY[1].dpi,
+  sharp: OCR_QUALITY[2].dpi,
+};
+
 const COST_MB = (OCR_ASSET_BYTES.total / (1024 * 1024)).toFixed(1);
 
 export function OcrTool() {
@@ -47,6 +56,7 @@ export function OcrTool() {
   const [probes, setProbes] = useState<Record<number, ScanProbe>>({});
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [languages, setLanguages] = useState<OcrLang[]>(['eng']);
+  const [quality, setQuality] = useState<OcrQuality>('balanced');
   const [pageStatus, setPageStatus] = useState<Record<number, PageStatus>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [probing, setProbing] = useState(false);
@@ -129,6 +139,8 @@ export function OcrTool() {
     void stopOcrEngine();
   }, []);
 
+  const qualityDpi = QUALITY_DPI[quality] ?? OCR_DPI;
+
   const run = async () => {
     if (!file || included.length === 0) return;
     const controller = new AbortController();
@@ -144,6 +156,7 @@ export function OcrTool() {
       return ocrPdf(file.bytes, {
         languages,
         pages: targets,
+        dpi: qualityDpi,
         fileName: file.name,
         signal: controller.signal,
         onProgress: report,
@@ -321,6 +334,42 @@ export function OcrTool() {
             <p className="mt-2 text-[10.5px] leading-[15px] text-muted">
               More languages read slower. Latin script is what the searchable layer records — Urdu and Arabic words are
               still recognised and exported in the .txt file.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[12.5px] font-semibold text-ink">Speed</h2>
+              <span className="text-[10.5px] text-muted" data-testid="ocr-quality-dpi">
+                {qualityDpi} dpi
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Scan quality">
+              {OCR_QUALITY.map((option) => {
+                const active = quality === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    disabled={running}
+                    data-testid={`ocr-quality-${option.id}`}
+                    onClick={() => setQuality(option.id)}
+                    className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1 text-center transition-colors ${
+                      active ? 'border-accent/40 bg-accent-soft text-accentink' : 'border-line bg-card text-muted'
+                    } disabled:opacity-60`}
+                  >
+                    <span className="text-[12px] font-semibold">{option.label}</span>
+                    <span className="text-[9.5px] leading-[12px] opacity-80">{option.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[10.5px] leading-[15px] text-muted" data-testid="ocr-quality-note">
+              The engine reads pixels, so the setting that matters is how many are drawn: Balanced draws 56% of
+              Sharp's pixels and still keeps normal 10-12 pt print intact. Fast is for dense typed pages, Sharp for
+              small print.
             </p>
           </div>
 

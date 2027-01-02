@@ -342,6 +342,64 @@ const SIGN_SCENARIO = `(async () => {
   return JSON.stringify({ steps, applied: Boolean(title), labelled: Boolean(label) });
 })()`;
 
+/**
+ * OCR speed check: run the real engine on one sample page and read the measured cost out of the
+ * result. This is the only honest number — tesseract on a real WebView with real WASM is what the
+ * user will feel, and the app now prints its own median seconds per page.
+ */
+const OCR_SPEED_SCENARIO = `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(300);
+    }
+    return null;
+  };
+  const steps = [];
+  const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+
+  location.hash = '#/tool/ocr';
+  const sample = await wait(() => document.querySelector('[data-testid="ocr-sample"]'), 25000);
+  if (!sample) return JSON.stringify({ skipped: 'the OCR tool never showed its sample loader', steps });
+  sample.click();
+
+  const firstPage = await wait(() => document.querySelector('[data-testid="ocr-page-0"]'), 60000);
+  if (!firstPage) return JSON.stringify({ skipped: 'the page grid never appeared', steps });
+
+  // The sample has a text layer, so its pages start switched off. Include one page to measure the engine.
+  if (firstPage.getAttribute('aria-pressed') === 'false') {
+    firstPage.click();
+    await sleep(600);
+  }
+  const run = await wait(() => {
+    const button = document.querySelector('[data-testid="ocr-run"]');
+    return button && !button.disabled ? button : null;
+  }, 20000);
+  if (!run) return JSON.stringify({ skipped: 'the run button never became available', steps });
+
+  const quality = document.querySelector('[data-testid="ocr-quality-dpi"]');
+  step('quality setting visible', Boolean(quality), quality ? quality.textContent || '' : '');
+  run.click();
+
+  const sheet = await wait(() => document.querySelector('[data-testid="result-sheet"]'), 300000);
+  if (!sheet) return JSON.stringify({ steps, skipped: 'OCR never produced a result sheet' });
+  const text = (sheet.textContent || '').replace(/\s+/g, ' ').trim();
+  const measured = /(\d+(?:\.\d+)?) s per page at (\d+) dpi([^—·]*)/.exec(text);
+  step('measured cost is in the result', Boolean(measured), measured ? measured[0].trim() : text.slice(0, 120));
+
+  return JSON.stringify({
+    steps,
+    secondsPerPage: measured ? Number(measured[1]) : null,
+    dpi: measured ? Number(measured[2]) : null,
+    measured: measured ? measured[0].trim() : '',
+  });
+})()`;
+
 async function runScenario(evaluate, expression, timeoutMs, title) {
   const response = await evaluate(expression, timeoutMs);
   const raw = response?.result?.result?.value;
@@ -541,6 +599,16 @@ async function main() {
     }
   } else if (savedState) {
     failures.push(`bookmark: ${JSON.stringify(savedState.steps)}`);
+  }
+
+  // OCR: the measured cost per page on this device, straight out of the app's own result.
+  const ocrState = await runScenario(evaluate, OCR_SPEED_SCENARIO, 420000, 'OCR speed');
+  if (ocrState) {
+    if (typeof ocrState.secondsPerPage === 'number' && ocrState.secondsPerPage > 0) {
+      annotate('notice', 'OCR measured on device', `${ocrState.measured} (one A4 page, real engine)`);
+    } else {
+      failures.push('ocr: the result carried no measured seconds per page');
+    }
   }
 
   // Sign & Annotate: real ink, real apply, and the honest certificate note on screen.

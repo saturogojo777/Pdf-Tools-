@@ -4,6 +4,38 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.13.0 — 2027-01-02 (`versionCode 21`)
+
+OCR speed. The engine was correct but wasteful: every page was rasterised at 300 dpi and recognised on
+one worker, which on a mid-range phone is the difference between "a few seconds each" and a coffee
+break.
+
+- **200 dpi is the new default, and the resolution is now a choice.** 300 dpi on A4 is 8.7 megapixels
+  per page and tesseract's cost scales with pixels. 200 dpi is the floor where normal 10-12 pt print
+  survives, at **56% of Sharp's pixels**; 150 dpi is there for dense typed pages. The screen says
+  exactly that instead of a vague "quality" label, and shows the current dpi next to the chips.
+- **Two recognition lanes.** Four pages or more are read on two lanes: each lane renders its own page
+  and runs its own tesseract worker (its own WASM heap), and results are written back in page order
+  whatever order the lanes finish in. Two is the ceiling on purpose — two 200 dpi A4 canvases plus two
+  WASM heaps is what a mid-range phone survives.
+- **A lane pool, not a second engine.** `ocrTesseract` now keeps up to two workers per language set and
+  a fair queue for them, so a lane never blocks on a busy worker, and Cancel terminates every one of
+  them.
+- **Work tesseract used to repeat is skipped.** `tessedit_do_invert=0` (the rasteriser already paints
+  black on white), `user_defined_dpi` (the page knows its own resolution, so the engine stops guessing),
+  and `preserve_interword_spaces=1` for a cleaner `.txt`.
+- **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
+  measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
+
+Verification: `tsc` clean, **401 tests / 50 files** green. Five new engine tests pin the behaviour:
+200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
+while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
+an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
+a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
+lane's bitmap was never released when the other lane threw). Two UI tests cover the resolution chips
+and the measured line in the result. The emulator job now runs real OCR on one sample page and
+annotates the measured seconds per page.
+
 ## 1.12.0 — 2027-01-02 (`versionCode 20`)
 
 Polish release. No new screen; three things that were already in the app now behave like they belong

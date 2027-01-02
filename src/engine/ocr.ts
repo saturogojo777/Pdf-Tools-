@@ -24,8 +24,38 @@ export const OCR_LANGUAGES: { code: OcrLang; label: string; native: string }[] =
   { code: 'ara', label: 'Arabic', native: 'العربية' },
 ];
 
-/** Target scan resolution. Below ~200 dpi tesseract starts losing small print. */
-export const OCR_DPI = 300;
+/**
+ * Target scan resolution.
+ *
+ * 300 dpi on A4 is 8.7 megapixels of pixels per page, and tesseract's cost scales with them: on a
+ * mid-range phone that was the single biggest reason a ten-page scan felt like a coffee break.
+ * 200 dpi keeps every glyph of normal 10-12 pt print (it is the floor where small print survives)
+ * at 56% of the pixels, and 150 dpi is offered for dense text where speed matters more than the
+ * last percent of accuracy.
+ */
+export const OCR_DPI = 200;
+
+/** The three resolutions the screen offers, with the reason each one exists. */
+export const OCR_QUALITY = [
+  { id: 'fast', dpi: 150, label: 'Fast', hint: 'Dense typed pages' },
+  { id: 'balanced', dpi: 200, label: 'Balanced', hint: 'Normal print · default' },
+  { id: 'sharp', dpi: 300, label: 'Sharp', hint: 'Small print, slower' },
+] as const;
+
+export type OcrQuality = (typeof OCR_QUALITY)[number]['id'];
+
+/** Pages are recognised on this many lanes at most; two WASM heaps fit, four do not. */
+export const OCR_MAX_LANES = 2;
+
+/** Below this many pages the second lane costs more (worker boot) than it saves. */
+const LANE_MIN_PAGES = 4;
+
+/** Wall-clock helper that survives a browser without performance.now. */
+function now(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
 
 export interface OcrBox {
   x: number;
@@ -53,6 +83,8 @@ export interface OcrPageImage {
   height: number;
   /** PDF points per image pixel. */
   pointsPerPixel: number;
+  /** Rasterisation resolution, handed to the engine so it never has to guess. */
+  dpi?: number;
   /** Image pixel (top-left origin) → PDF user space point. */
   toPoint: (x: number, y: number) => [number, number];
   /** Frees the backing canvas as soon as recognition is done. */
@@ -97,6 +129,8 @@ export interface OcrOptions {
   onPageStart?: (pageIndex: number) => void;
   /** Fired after each page, with the real word count and confidence for that page. */
   onPageDone?: (summary: OcrPageSummary) => void;
+  /** Recognition lanes. Defaults to 2 for four pages or more, 1 below that. Capped at 2. */
+  concurrency?: number;
 }
 
 export interface OcrResult extends ToolOutput {
@@ -331,47 +365,91 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
   let drawnLines = 0;
   let droppedLines = 0;
 
+  const lanes = Math.max(
+    1,
+    Math.min(
+      OCR_MAX_LANES,
+      Math.round(options.concurrency ?? (requested.length >= LANE_MIN_PAGES ? OCR_MAX_LANES : 1)),
+    ),
+  );
+  const pageDurations: number[] = [];
+
   try {
-    for (let position = 0; position < requested.length; position += 1) {
-      const pageIndex = requested[position] ?? 0;
+    // Waves of `lanes` pages: every lane rasterises and recognises its own page, then the results
+    // are written back in page order. Two 200 dpi A4 canvases plus two WASM heaps is the ceiling a
+    // mid-range phone survives; that is why this is 2 and not "as many as you like".
+    for (let waveStart = 0; waveStart < requested.length; waveStart += lanes) {
       throwIfAborted(options.signal);
-      const label = `Page ${pageIndex + 1} of ${pageCount}`;
-      options.onPageStart?.(pageIndex);
+      const wave = requested.slice(waveStart, waveStart + lanes);
+      for (const pageIndex of wave) options.onPageStart?.(pageIndex);
 
-      let pageImage: OcrPageImage | null = null;
-      try {
-        pageImage = await render(bytes, pageIndex, dpi);
-        throwIfAborted(options.signal);
-        const recognised = normalisePageText(
-          await recognize(pageImage, languages, (fraction, note) => {
-            const inner = Math.min(0.98, Math.max(0, fraction));
-            report?.((position + inner) / requested.length, note ? `${label} · ${note}` : label);
-          }),
-        );
-        throwIfAborted(options.signal);
+      const settled = await Promise.allSettled(
+        wave.map(async (pageIndex) => {
+          const label = `Page ${pageIndex + 1} of ${pageCount}`;
+          let pageImage: OcrPageImage | null = null;
+          const started = now();
+          try {
+            pageImage = await render(bytes, pageIndex, dpi);
+            throwIfAborted(options.signal);
+            const recognised = normalisePageText(
+              await recognize(pageImage, languages, (fraction, note) => {
+                const inner = Math.min(0.98, Math.max(0, fraction));
+                report?.((waveStart + inner) / requested.length, note ? `${label} · ${note}` : label);
+              }),
+            );
+            return { pageIndex, pageImage, recognised, duration: now() - started };
+          } catch (error) {
+            pageImage?.release?.();
+            throw error;
+          }
+        }),
+      );
 
-        const target = pages[pageIndex];
-        const words = recognised.lines.reduce((total, line) => total + line.text.split(/\s+/).filter(Boolean).length, 0);
-        if (target && recognised.lines.length > 0) {
-          const written = writeTextLayer(target, font, recognised, pageImage);
-          drawnLines += written;
-          droppedLines += recognised.lines.length - written;
+      // One bad page must not leave the other lane's canvas alive: release what succeeded, then fail.
+      const failed = settled.find((entry) => entry.status === 'rejected');
+      if (failed && failed.status === 'rejected') {
+        for (const entry of settled) {
+          if (entry.status === 'fulfilled') entry.value.pageImage.release?.();
         }
-
-        if (words === 0) emptyPages.push(pageIndex + 1);
-        const summary: OcrPageSummary = {
-          page: pageIndex + 1,
-          words,
-          confidence: recognised.confidence,
-          recognised: words > 0,
-        };
-        summaries.push(summary);
-        options.onPageDone?.(summary);
-        textRows.push({ page: pageIndex + 1, text: recognised.text });
-      } finally {
-        pageImage?.release?.();
+        throw failed.reason;
       }
-      report?.((position + 1) / requested.length, `${label} done`);
+      const outcomes = settled.flatMap((entry) => (entry.status === 'fulfilled' ? [entry.value] : []));
+
+      // Write in page order, whatever order the lanes finished in.
+      for (const outcome of outcomes) {
+        const { pageIndex, pageImage, recognised, duration } = outcome;
+        try {
+          throwIfAborted(options.signal);
+          const target = pages[pageIndex];
+          const words = recognised.lines.reduce(
+            (total, textLine) => total + textLine.text.split(/\s+/).filter(Boolean).length,
+            0,
+          );
+          if (target && recognised.lines.length > 0) {
+            const written = writeTextLayer(target, font, recognised, pageImage);
+            drawnLines += written;
+            droppedLines += recognised.lines.length - written;
+          }
+
+          if (words === 0) emptyPages.push(pageIndex + 1);
+          const summary: OcrPageSummary = {
+            page: pageIndex + 1,
+            words,
+            confidence: recognised.confidence,
+            recognised: words > 0,
+          };
+          summaries.push(summary);
+          options.onPageDone?.(summary);
+          textRows.push({ page: pageIndex + 1, text: recognised.text });
+          pageDurations.push(duration);
+        } finally {
+          pageImage.release?.();
+        }
+      }
+      report?.(
+        Math.min(0.96, (waveStart + wave.length) / requested.length),
+        `Page ${wave[wave.length - 1]! + 1} of ${pageCount} done`,
+      );
     }
   } catch (error) {
     if (error instanceof PdfToolError && error.code === 'OCR_CANCELLED') throw error;
@@ -395,6 +473,17 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
     `Searchable PDF ready — ${recognisedPages.length} of ${requested.length} pages had readable text`,
     `Average confidence ${confidence}% · text layer stays on this device`,
   ];
+  const averageMs =
+    pageDurations.length > 0
+      ? Math.round(pageDurations.reduce((total, value) => total + value, 0) / pageDurations.length)
+      : 0;
+  if (averageMs > 0) {
+    notes.push(
+      `${(averageMs / 1000).toFixed(1)} s per page at ${dpi} dpi${
+        lanes > 1 ? ` on ${lanes} lanes` : ''
+      } — measured on this device`,
+    );
+  }
   if (emptyPages.length > 0) {
     notes.push(`${emptyPages.length} page${emptyPages.length === 1 ? '' : 's'} produced no words (blank or too faint)`);
   }
@@ -418,6 +507,8 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
       droppedLines,
       languages: languages.join('+'),
       dpi,
+      lanes,
+      averageMs,
     },
     text,
     pagesProcessed: summaries,

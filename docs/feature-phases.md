@@ -189,6 +189,21 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 15 — OCR speed: resolution choice + two lanes (M) — **DONE in 1.13.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Resolution | `OCR_DPI`, `OCR_QUALITY` in `src/engine/ocr.ts` | 150/200/300 dpi, 200 default; each step explained by its pixel cost |
+| Pipeline | wave loop in `ocrPdf` | `OCR_MAX_LANES = 2`, waves of `lanes` pages, ordered write-back, `allSettled` so a failed lane cannot leak its sibling's canvas |
+| Timing | `pageDurations` → notes + metrics | `1.4 s per page at 200 dpi on 2 lanes — measured on this device` |
+| Worker pool | `src/engine/ocrTesseract.ts` | Up to two workers per language set, fair queue, per-lane progress sinks, all terminated on cancel |
+| Engine params | `setParameters` | `tessedit_do_invert=0`, `user_defined_dpi`, `preserve_interword_spaces=1` |
+| UI | `src/tools/OcrTool.tsx` | Fast/Balanced/Sharp chips with the honest pixel note, current dpi shown, measured cost in the result |
+
+Verification: 5 engine tests (dpi default, lane ceiling with a live in-flight counter, page order under
+out-of-order completion, single-lane short documents, measured cost, canvas release on failure) and 2 UI
+tests; the emulator job runs real OCR and annotates the measured seconds per page.
+
 ### Phase 14 — Polish: bookmark visibility + signing proof (S) — **DONE in 1.12.0**
 
 | Piece | File | What it does |

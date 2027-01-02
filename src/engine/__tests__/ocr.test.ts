@@ -4,6 +4,8 @@ import {
   buildTextExport,
   normalisePageText,
   ocrPdf,
+  OCR_DPI,
+  OCR_MAX_LANES,
   ocrTextOutput,
   textLayerText,
   winAnsiSafe,
@@ -263,6 +265,143 @@ describe('ocrPdf', () => {
       if (isPdfToolError(error)) code = error.code;
     }
     expect(code).toBe('OCR_FAILED');
+  });
+});
+
+describe('ocrPdf speed controls', () => {
+  /** Four blank pages, enough to trigger the second lane. */
+  async function fourPages(): Promise<Uint8Array> {
+    return makePdf([0, 1, 2, 3].map(() => ({ width: A4[0], height: A4[1], text: 'SCAN' })));
+  }
+
+  it('defaults to 200 dpi and hands that number to the rasteriser', async () => {
+    const seen: number[] = [];
+    expect(OCR_DPI).toBe(200);
+    const result = await ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      concurrency: 1,
+      deps: {
+        render: async (_bytes, pageIndex, dpi) => {
+          seen.push(dpi);
+          return fakeImage(pageIndex);
+        },
+        recognize: pagesText({ 0: { text: 'one', confidence: 90, lines: [line('one')] } }),
+      },
+    });
+    expect(seen).toEqual([200, 200, 200, 200]);
+    expect(result.metrics?.dpi).toBe(200);
+  });
+
+  it('never runs more than two pages at once, and keeps the results in page order', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const finished: number[] = [];
+
+    const result = await ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      deps: {
+        render: async (_bytes, pageIndex) => {
+          inFlight += 1;
+          peak = Math.max(peak, inFlight);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          inFlight -= 1;
+          return fakeImage(pageIndex);
+        },
+        recognize: async (page) => {
+          const index = (page.image as { pageIndex: number }).pageIndex;
+          // Finish in reverse order: page order in the output must not depend on it.
+          await new Promise((resolve) => setTimeout(resolve, (4 - index) * 3));
+          finished.push(index);
+          return { text: `page-${index}`, confidence: 80, lines: [line(`page-${index}`, 100 + index * 40)] };
+        },
+      },
+    });
+
+    expect(peak).toBeLessThanOrEqual(OCR_MAX_LANES);
+    expect(peak).toBe(2);
+    expect(finished).not.toEqual([0, 1, 2, 3]);
+    expect(result.pagesProcessed.map((page) => page.page)).toEqual([1, 2, 3, 4]);
+    expect(result.text.indexOf('page-0')).toBeLessThan(result.text.indexOf('page-3'));
+    expect(result.metrics?.lanes).toBe(2);
+  });
+
+  it('stays on one lane for a short document, and obeys an explicit setting', async () => {
+    const short = await makePdf([
+      { width: A4[0], height: A4[1], text: 'A' },
+      { width: A4[0], height: A4[1], text: 'B' },
+    ]);
+    let peak = 0;
+    let inFlight = 0;
+    const lane = async (pageIndex: number) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 4));
+      inFlight -= 1;
+      return fakeImage(pageIndex);
+    };
+
+    const shortRun = await ocrPdf(short, {
+      languages: ['eng'],
+      deps: {
+        render: async (_bytes, pageIndex) => lane(pageIndex),
+        recognize: pagesText({ 0: { text: 'a', confidence: 90, lines: [line('a')] }, 1: { text: 'b', confidence: 90, lines: [line('b', 120)] } }),
+      },
+    });
+    expect(shortRun.metrics?.lanes).toBe(1);
+
+    peak = 0;
+    const forced = await ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      concurrency: 1,
+      deps: {
+        render: async (_bytes, pageIndex) => lane(pageIndex),
+        recognize: pagesText({}),
+      },
+    }).catch((error) => error as Error);
+    expect(peak).toBe(1);
+    expect(forced).toBeInstanceOf(Error);
+  });
+
+  it('reports the measured cost per page instead of a guess', async () => {
+    const result = await ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      concurrency: 1,
+      deps: {
+        render: async (_bytes, pageIndex) => fakeImage(pageIndex),
+        recognize: async (page) => {
+          const index = (page.image as { pageIndex: number }).pageIndex;
+          await new Promise((resolve) => setTimeout(resolve, 6));
+          return { text: `p${index}`, confidence: 88, lines: [line(`p${index}`, 100 + index * 30)] };
+        },
+      },
+    });
+
+    expect(typeof result.metrics?.averageMs).toBe('number');
+    expect(result.metrics?.averageMs as number).toBeGreaterThan(0);
+    expect(result.notes.join(' ')).toMatch(/s per page at 200 dpi/);
+    expect(result.notes.join(' ')).toContain('measured on this device');
+  });
+
+  it('releases every canvas it rendered, even when a page fails midway', async () => {
+    const released: number[] = [];
+    const bytes = await fourPages();
+    const result = await ocrPdf(bytes, {
+      languages: ['eng'],
+      deps: {
+        render: async (_bytes, pageIndex) => {
+          const image = fakeImage(pageIndex);
+          return { ...image, release: () => released.push(pageIndex) };
+        },
+        recognize: async (page) => {
+          const index = (page.image as { pageIndex: number }).pageIndex;
+          if (index === 3) throw new Error('engine died');
+          return { text: `p${index}`, confidence: 90, lines: [line(`p${index}`, 100 + index * 30)] };
+        },
+      },
+    }).catch((error) => error as Error);
+
+    expect(result).toBeInstanceOf(Error);
+    expect(released.sort()).toEqual([0, 1, 2, 3]);
   });
 });
 

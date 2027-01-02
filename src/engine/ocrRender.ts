@@ -54,6 +54,7 @@ export async function renderPageForOcr(bytes: ByteArray, pageIndex: number, dpi 
     width: canvas.width,
     height: canvas.height,
     pointsPerPixel: 1 / scale,
+    dpi: Math.round(scale * 72),
     toPoint,
     release: () => {
       // Drop the backing store immediately; a 300 dpi A4 canvas held alive across pages is what
