@@ -382,6 +382,57 @@ describe('ocrPdf speed controls', () => {
     expect(result.notes.join(' ')).toContain('measured on this device');
   });
 
+  it('coalesces engine progress so the screen is not re-rendered hundreds of times a second', async () => {
+    const updates: { value: number; label?: string }[] = [];
+    const result = await ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      concurrency: 1,
+      onProgress: (value, label) => updates.push({ value, label }),
+      deps: {
+        render: async (_bytes, pageIndex) => fakeImage(pageIndex),
+        recognize: async (page, _languages, onPageProgress) => {
+          const index = (page.image as { pageIndex: number }).pageIndex;
+          // tesseract's logger fires far more often than a phone screen should re-render.
+          for (let step = 0; step <= 100; step += 1) onPageProgress(step / 100, 'reading text');
+          return { text: `p${index}`, confidence: 90, lines: [line(`p${index}`, 100 + index * 30)] };
+        },
+      },
+    });
+
+    expect(result.pagesProcessed).toHaveLength(4);
+    // 4 pages × 101 logger calls would be 404 re-renders without coalescing.
+    expect(updates.length).toBeLessThan(40);
+    const values = updates.map((update) => update.value);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+    expect(values[values.length - 1]).toBeGreaterThan(0.9);
+  });
+
+  it('lets Cancel win even when the recogniser never settles', async () => {
+    const controller = new AbortController();
+    let rendered = 0;
+    const started = Date.now();
+    const promise = ocrPdf(await fourPages(), {
+      languages: ['eng'],
+      signal: controller.signal,
+      deps: {
+        render: async (_bytes, pageIndex) => {
+          rendered += 1;
+          setTimeout(() => controller.abort(), 5);
+          return fakeImage(pageIndex);
+        },
+        // A dead WASM worker: the promise simply never resolves.
+        recognize: () => new Promise<OcrPageText>(() => {}),
+      },
+    }).catch((error) => error as Error);
+
+    const error = await promise;
+    expect(error).toBeInstanceOf(Error);
+    expect((error as { code?: string }).code).toBe('OCR_CANCELLED');
+    expect(Date.now() - started).toBeLessThan(2000);
+    // Two lanes may both have started a page before the cancel landed; nothing more.
+    expect(rendered).toBeLessThanOrEqual(2);
+  });
+
   it('releases every canvas it rendered, even when a page fails midway', async () => {
     const released: number[] = [];
     const bytes = await fourPages();

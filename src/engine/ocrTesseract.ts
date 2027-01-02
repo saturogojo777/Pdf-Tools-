@@ -163,18 +163,25 @@ export async function recogniseWithTesseract(
   if (lane) lane.sink = onPageProgress;
   try {
     const worker = await getLaneWorker(key, index);
-    // These parameters skip work tesseract would otherwise repeat on every page:
-    //  - tessedit_do_invert=0: the rasteriser already paints black-on-white paper.
-    //  - user_defined_dpi: stops the engine guessing a resolution from the bitmap.
-    //  - preserve_interword_spaces=1: keeps word gaps in the text export instead of collapsing them.
-    await worker.setParameters({
-      tessedit_do_invert: '0',
-      user_defined_dpi: String(Math.round(page.dpi ?? 200)),
-      preserve_interword_spaces: '1',
-    });
-    const { data } = await worker.recognize(page.image as Parameters<Tesseract.Worker['recognize']>[0], {}, {
-      text: true,
-      blocks: true,
+    // No setParameters call here on purpose: tessedit_do_invert is an init-only variable, and asking
+    // for it after the engine booted wedged the worker on a real device (the promise never settled).
+    // The rasteriser already paints black on white paper, so there is nothing to invert anyway.
+    // A watchdog, not a timeout tuned for speed: tesseract.js never settles its promise when the
+    // WASM worker dies, so without this the screen would sit on "reading text" forever. The budget
+    // scales with the pixels the engine has to read.
+    const megapixels = (page.width * page.height) / 1_000_000;
+    const budgetMs = Math.max(90_000, Math.round(megapixels * 60_000));
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const { data } = await Promise.race([
+      worker.recognize(page.image as Parameters<Tesseract.Worker['recognize']>[0], {}, {
+        text: true,
+        blocks: true,
+      }),
+      new Promise<never>((_, reject) => {
+        watchdog = setTimeout(() => reject(new Error('the text engine stopped responding')), budgetMs);
+      }),
+    ]).finally(() => {
+      if (watchdog) clearTimeout(watchdog);
     });
     return {
       text: typeof data.text === 'string' ? data.text : '',

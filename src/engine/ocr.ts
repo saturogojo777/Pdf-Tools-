@@ -50,6 +50,29 @@ export const OCR_MAX_LANES = 2;
 /** Below this many pages the second lane costs more (worker boot) than it saves. */
 const LANE_MIN_PAGES = 4;
 
+/**
+ * Races a promise against the cancel signal. Cancel is a user action, so it has to win even when the
+ * engine itself is stuck inside a WASM call that will never settle.
+ */
+function raceAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) return Promise.reject(cancelledError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(cancelledError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Wall-clock helper that survives a browser without performance.now. */
 function now(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -341,6 +364,27 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
   const render = options.deps?.render ?? defaultRender;
   const recognize = options.deps?.recognize ?? defaultRecognizer;
   const report = options.onProgress;
+  /**
+   * Tesseract's logger fires per layout block, which is hundreds of times a second. Forwarding every
+   * one of them re-rendered the whole studio (page grid included) on the main thread and made real
+   * device runs feel frozen, so progress is coalesced: at most ~8 updates a second, and never twice
+   * for the same percent.
+   */
+  let lastPercent = -1;
+  let lastLabel: string | undefined;
+  let lastAt = 0;
+  const reportProgress = (fraction: number, label?: string) => {
+    if (!report) return;
+    const percent = Math.round(Math.min(0.96, Math.max(0.02, fraction)) * 100);
+    const stamp = now();
+    const labelChanged = label !== lastLabel;
+    if (percent === lastPercent && !labelChanged) return;
+    if (!labelChanged && stamp - lastAt < 120) return;
+    lastPercent = percent;
+    lastLabel = label;
+    lastAt = stamp;
+    report(percent / 100, label);
+  };
 
   report?.(0.01, 'Opening the document');
   const source = await loadPdf(bytes, { password: options.password });
@@ -392,10 +436,13 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
             pageImage = await render(bytes, pageIndex, dpi);
             throwIfAborted(options.signal);
             const recognised = normalisePageText(
-              await recognize(pageImage, languages, (fraction, note) => {
-                const inner = Math.min(0.98, Math.max(0, fraction));
-                report?.((waveStart + inner) / requested.length, note ? `${label} · ${note}` : label);
-              }),
+              await raceAbort(recognize(pageImage, languages, (fraction, note) => {
+                const inner = Math.min(0.96, Math.max(0, fraction));
+                reportProgress(
+                  (waveStart + inner) / requested.length,
+                  note ? `${label} · ${note}` : label,
+                );
+              }), options.signal),
             );
             return { pageIndex, pageImage, recognised, duration: now() - started };
           } catch (error) {
@@ -446,7 +493,7 @@ export async function ocrPdf(bytes: ByteArray, options: OcrOptions): Promise<Ocr
           pageImage.release?.();
         }
       }
-      report?.(
+      reportProgress(
         Math.min(0.96, (waveStart + wave.length) / requested.length),
         `Page ${wave[wave.length - 1]! + 1} of ${pageCount} done`,
       );

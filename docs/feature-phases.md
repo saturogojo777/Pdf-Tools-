@@ -197,12 +197,15 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 | Pipeline | wave loop in `ocrPdf` | `OCR_MAX_LANES = 2`, waves of `lanes` pages, ordered write-back, `allSettled` so a failed lane cannot leak its sibling's canvas |
 | Timing | `pageDurations` → notes + metrics | `1.4 s per page at 200 dpi on 2 lanes — measured on this device` |
 | Worker pool | `src/engine/ocrTesseract.ts` | Up to two workers per language set, fair queue, per-lane progress sinks, all terminated on cancel |
-| Engine params | `setParameters` | `tessedit_do_invert=0`, `user_defined_dpi`, `preserve_interword_spaces=1` |
+| Watchdog | `Promise.race` in `ocrTesseract` | 90 s floor, scaled by megapixels; a dead WASM worker fails loudly instead of hanging |
+| Cancel | `raceAbort` in `ocr.ts` | Cancel wins even when the recogniser promise never settles |
+| Progress | `reportProgress` in `ocr.ts` | Deduped by percent, ≤ ~8 updates/s, monotonic — no more full-studio re-render storms |
 | UI | `src/tools/OcrTool.tsx` | Fast/Balanced/Sharp chips with the honest pixel note, current dpi shown, measured cost in the result |
 
-Verification: 5 engine tests (dpi default, lane ceiling with a live in-flight counter, page order under
-out-of-order completion, single-lane short documents, measured cost, canvas release on failure) and 2 UI
-tests; the emulator job runs real OCR and annotates the measured seconds per page.
+Verification: 7 engine tests (dpi default, lane ceiling with a live in-flight counter, page order under
+out-of-order completion, single-lane short documents, measured cost, canvas release on failure, progress
+coalescing, cancel against a hung recogniser) and 2 UI tests; the emulator job measures the real engine
+at Fast and Balanced and annotates each measured seconds per page.
 
 ### Phase 14 — Polish: bookmark visibility + signing proof (S) — **DONE in 1.12.0**
 

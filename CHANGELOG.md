@@ -21,20 +21,28 @@ break.
 - **A lane pool, not a second engine.** `ocrTesseract` now keeps up to two workers per language set and
   a fair queue for them, so a lane never blocks on a busy worker, and Cancel terminates every one of
   them.
-- **Work tesseract used to repeat is skipped.** `tessedit_do_invert=0` (the rasteriser already paints
-  black on white), `user_defined_dpi` (the page knows its own resolution, so the engine stops guessing),
-  and `preserve_interword_spaces=1` for a cleaner `.txt`.
+- **A dead worker can no longer hang the screen.** `tesseract.js` never settles its promise when its
+  WASM worker dies — found on the emulator, where a per-page `setParameters` call asked for an
+  init-only tesseract variable (`tessedit_do_invert`) and wedged the worker. That call is gone, and
+  every page now runs under a watchdog (90 s minimum, scaled by megapixels) that fails with a readable
+  message instead of an endless "reading text". Cancel now wins even against a promise that never
+  settles, because the page run is raced against the abort signal.
+- **Progress is coalesced.** tesseract's logger fires per layout block; forwarding every event
+  re-rendered the whole studio (page grid included) on the main thread. Updates are now deduped by
+  percent and capped at ~8 per second, and never go backwards.
 - **The app measures itself.** The result notes now carry `1.4 s per page at 200 dpi on 2 lanes —
   measured on this device`, and the same number is in the metrics. No estimate, no marketing figure.
 
-Verification: `tsc` clean, **401 tests / 50 files** green. Five new engine tests pin the behaviour:
+Verification: `tsc` clean, **403 tests / 50 files** green. Seven new engine tests pin the behaviour:
 200 dpi reaches the rasteriser, at most two pages are ever in flight (measured with a live counter)
 while output stays in page order even when lane 2 finishes first, a short document stays on one lane,
 an explicit `concurrency: 1` is obeyed, the measured per-page cost lands in the notes and metrics, and
 a page failing mid-wave still releases **every** canvas (that test found a real leak: the sibling
-lane's bitmap was never released when the other lane threw). Two UI tests cover the resolution chips
-and the measured line in the result. The emulator job now runs real OCR on one sample page and
-annotates the measured seconds per page.
+lane's bitmap was never released when the other lane threw), progress stays monotonic and under 40
+reports for 404 logger events, and Cancel resolves in under two seconds against a recogniser that
+never settles. Two UI tests cover the resolution chips and the measured line in the result. The
+emulator job measures the real engine at Fast and again at Balanced, annotating each measured seconds
+per page.
 
 ## 1.12.0 — 2027-01-02 (`versionCode 20`)
 
