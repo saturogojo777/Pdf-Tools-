@@ -189,6 +189,18 @@ APK is for, and a failure there surfaces as the `OCR_UNAVAILABLE` message rather
 
 ---
 
+### Phase 14 — Polish: bookmark visibility + signing proof (S) — **DONE in 1.12.0**
+
+| Piece | File | What it does |
+|---|---|---|
+| Counts | `bookmarkCounts` in `src/lib/bookmarks.ts` | One storage read for a whole list; `FilesScreen` shows `N bookmarks` in the meta line |
+| Shelf | `listAllBookmarks` + `HomeScreen` | Three newest marks with document name and page, one tap opens the reader at that page, dead ids filtered out |
+| Signing proof | `e2e/route-sweep.mjs` `SIGN_SCENARIO` | Draws ink with pointer events on the emulator, applies it, asserts the result sheet **and** the honest "not a certificate signature" note |
+| Robustness | `SignaturePad` | A pointer-capture throw no longer kills the stroke (older WebViews) |
+
+B4 remains open by decision: a signature needs a `.p12` from the user, and the self-signed route shows
+"not trusted" in Adobe, so the trade-off is theirs to pick.
+
 ### Phase 13 — B5 part two: build form fields (M) — **DONE in 1.11.0**
 
 | Piece | File | What it does |

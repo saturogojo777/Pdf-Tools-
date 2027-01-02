@@ -4,6 +4,30 @@ All notable changes to PageForge. The app version shown in **Settings → About*
 `versionName` from `package.json`, mirrored into `android/app/build.gradle` with the matching
 `versionCode`.
 
+## 1.12.0 — 2027-01-02 (`versionCode 20`)
+
+Polish release. No new screen; three things that were already in the app now behave like they belong
+there. **B4 (certificate signing) stays deliberately open**: it needs a signing certificate, and a
+self-signed one would show "not trusted" in Adobe, so the choice belongs to the user.
+
+- **Files shows the marks.** A row says how many bookmarks its document carries (`3 pages · 1.2 MB ·
+  2 bookmarks`), counted in **one** storage read per list refresh rather than once per row, so a
+   hundred-file library still renders in a frame.
+- **Home has a bookmark shelf.** The three newest bookmarks appear under the resume card with their
+  name, document and page; one tap opens the reader *at that page*. Only marks whose document still
+  exists are listed, so a deleted file can never leave a dead shortcut.
+- **Signing is verified on the device, and says what it is.** The emulator route sweep now opens Sign
+  & Annotate, draws ink with real pointer events, drags it onto the page, applies it and requires the
+  result sheet — and at the same time asserts that the honest note ("a visible signature stamp, not a
+  certificate signature") is on screen. The pad also survives a WebView that refuses pointer capture:
+  older WebViews throw there, which used to kill the whole stroke.
+
+Verification: `tsc` clean, **394 tests / 50 files** green. New: `listAllBookmarks`/`bookmarkCounts`
+in the store suite, a Home test that opens a mark at page 3 from the shelf, and a Files test that
+counts two marks on one row and stays silent on a row with none. Device: route sweep green with
+`Signing verified on device`, `Form builder verified on device`, `Bookmark survived a reload`,
+`Page cache verified on device`, 21 routes rendered.
+
 ## 1.11.0 — 2027-01-02 (`versionCode 19`)
 
 Backlog **B5 part two** — building a form out of a PDF that has none. Fill-only shipped in 1.5.0, and

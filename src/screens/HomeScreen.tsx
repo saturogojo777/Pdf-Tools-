@@ -6,6 +6,7 @@ import { createSamplePdf } from '@/engine/sample';
 import { formatBytes, formatDate, pluralize } from '@/lib/format';
 import { listContainer, listItem } from '@/lib/motion';
 import { getProgress, resumeTarget } from '@/lib/progress';
+import { listAllBookmarks } from '@/lib/bookmarks';
 import { useLibrary } from '@/state/library';
 import { useRouter } from '@/state/router';
 import { useTheme } from '@/state/theme';
@@ -45,6 +46,14 @@ export function HomeScreen() {
   }, [documents, trimmed]);
 
   const resume = useMemo(() => resumeTarget(documents.map((doc) => doc.id)), [documents]);
+  // Bookmarks that still point at a document in the library, newest first.
+  const marks = useMemo(() => {
+    const ids = new Set(documents.map((doc) => doc.id));
+    return listAllBookmarks()
+      .filter((mark) => ids.has(mark.docId))
+      .slice(0, 3)
+      .map((mark) => ({ ...mark, docName: documents.find((doc) => doc.id === mark.docId)?.name ?? 'Document' }));
+  }, [documents]);
   const resumeDoc = resume ? documents.find((doc) => doc.id === resume.docId) ?? null : null;
   const lastOpened = resumeDoc ?? documents[0] ?? null;
   const lastProgress = lastOpened ? getProgress(lastOpened.id) ?? resume : null;
@@ -316,6 +325,45 @@ export function HomeScreen() {
               </div>
             )}
           </div>
+
+          {marks.length > 0 ? (
+            <div className="mt-5" data-testid="home-bookmarks">
+              <SectionHeader
+                title="Your bookmarks"
+                testId="home-bookmarks-header"
+                action={
+                  <span className="tnum text-meta font-semibold text-muted" data-testid="home-bookmarks-count">
+                    {pluralize(marks.length, 'mark')}
+                  </span>
+                }
+              />
+              <div className="space-y-1.5">
+                {marks.map((mark, index) => (
+                  <button
+                    key={`${mark.docId}-${mark.id}`}
+                    type="button"
+                    data-testid={`home-bookmark-${index}`}
+                    aria-label={`Open ${mark.docName} at page ${mark.page}: ${mark.label}`}
+                    onClick={() => navigate(`/reader?id=${mark.docId}&page=${mark.page}`)}
+                    className="flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-left"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accentink">
+                      <Icon name="bookmark" size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-semibold leading-[17px] text-ink">
+                        {mark.label}
+                      </span>
+                      <span className="block truncate text-[10.5px] leading-[14px] text-muted">
+                        {mark.docName} · page {mark.page}
+                      </span>
+                    </span>
+                    <Icon name="chevron-right" size={13} className="shrink-0 text-muted" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {/* ---------- tools ---------- */}
           <div className="mt-6 px-4">

@@ -152,7 +152,13 @@ export function SignaturePad({ onChange, testId }: SignaturePadProps) {
           aria-label="Signature drawing area. Draw with a finger or stylus."
           className="h-[150px] w-full touch-none"
           onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
+            // Older WebViews throw here for a pointer id they do not own; losing capture only means a
+            // stray stroke when the finger leaves the pad, which must not kill the whole gesture.
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              /* no capture available; the stroke still records */
+            }
             active.current = true;
             strokes.current.push([pointFromEvent(event)]);
             paint();

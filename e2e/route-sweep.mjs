@@ -272,6 +272,76 @@ const BUILD_FORM_SCENARIO = `(async () => {
   return JSON.stringify({ steps, placed: true, built: Boolean(title), title: title ? title.textContent : '' });
 })()`;
 
+/**
+ * Signing on-device check: draw ink with synthetic pointer events, apply it, and require the result
+ * sheet. It also pins the honest label — the note that says this is a visible stamp, not a
+ * certificate signature — because that claim is the whole reason B4 is still open.
+ */
+const SIGN_SCENARIO = `(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = async (fn, ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      try {
+        const value = fn();
+        if (value) return value;
+      } catch (error) {}
+      await sleep(250);
+    }
+    return null;
+  };
+  const steps = [];
+  const step = (name, ok, detail) => steps.push((ok ? 'ok ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+
+  location.hash = '#/tool/sign';
+  const sample = await wait(() => document.querySelector('[data-testid="sign-sample"]'), 25000);
+  if (!sample) return JSON.stringify({ skipped: 'the sign tool never showed its sample loader', steps });
+  sample.click();
+
+  const pad = await wait(() => document.querySelector('[data-testid="sign-pad"]'), 60000);
+  if (!pad) return JSON.stringify({ skipped: 'the signature pad never appeared', steps });
+  const label = document.querySelector('[data-testid="sign-certificate-note"]');
+  step('the screen states it is a stamp, not a certificate signature', Boolean(label));
+
+  const box = pad.getBoundingClientRect();
+  if (box.width < 20 || box.height < 20) return JSON.stringify({ skipped: 'the signature pad has no size', steps });
+  const fire = (type, x, y) =>
+    pad.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+      }),
+    );
+  const x0 = box.left + box.width * 0.2;
+  const y0 = box.top + box.height * 0.5;
+  fire('pointerdown', x0, y0);
+  fire('pointermove', x0 + box.width * 0.2, y0 - box.height * 0.2);
+  fire('pointermove', x0 + box.width * 0.4, y0 + box.height * 0.1);
+  fire('pointerup', x0 + box.width * 0.55, y0);
+
+  const placement = await wait(() => document.querySelector('[data-testid="sign-signature"]'), 20000);
+  step('drawn ink landed on the page', Boolean(placement));
+
+  const run = document.querySelector('[data-testid="sign-run"]');
+  if (!run) return JSON.stringify({ steps, skipped: 'no apply button in the footer' });
+  if (run.disabled) return JSON.stringify({ steps, skipped: 'the apply button stayed disabled after drawing' });
+  run.click();
+
+  const title = await wait(() => {
+    const node = document.querySelector('[data-testid="result-title"]');
+    return node && (node.textContent || '').includes('signed') ? node : null;
+  }, 90000);
+  step('signature applied and the copy came back', Boolean(title));
+
+  return JSON.stringify({ steps, applied: Boolean(title), labelled: Boolean(label) });
+})()`;
+
 async function runScenario(evaluate, expression, timeoutMs, title) {
   const response = await evaluate(expression, timeoutMs);
   const raw = response?.result?.result?.value;
@@ -471,6 +541,16 @@ async function main() {
     }
   } else if (savedState) {
     failures.push(`bookmark: ${JSON.stringify(savedState.steps)}`);
+  }
+
+  // Sign & Annotate: real ink, real apply, and the honest certificate note on screen.
+  const signState = await runScenario(evaluate, SIGN_SCENARIO, 150000, 'Signing');
+  if (signState) {
+    if (signState.applied && signState.labelled) {
+      annotate('notice', 'Signing verified on device', 'ink applied; the screen still says it is a visible stamp, not a certificate signature');
+    } else {
+      failures.push(`signing: applied=${signState.applied} labelled=${signState.labelled}`);
+    }
   }
 
   // B5 part two: build a form out of a flat PDF, on the device.

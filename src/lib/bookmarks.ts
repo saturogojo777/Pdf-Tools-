@@ -111,6 +111,27 @@ export function countBookmarks(docId: string): number {
   return listBookmarks(docId).length;
 }
 
+/** Every bookmark in the app, newest first — the Home screen's shortcut list. */
+export function listAllBookmarks(): (Bookmark & { docId: string })[] {
+  const map = read();
+  const all: (Bookmark & { docId: string })[] = [];
+  for (const [docId, list] of Object.entries(map)) {
+    for (const entry of list) all.push({ ...entry, docId });
+  }
+  return all.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/** Counts per document in a single read, for a list that shows every file at once. */
+export function bookmarkCounts(docIds: string[]): Record<string, number> {
+  const map = read();
+  const counts: Record<string, number> = {};
+  for (const id of docIds) {
+    const list = map[id];
+    if (list && list.length > 0) counts[id] = list.length;
+  }
+  return counts;
+}
+
 /**
  * Adds a bookmark for `page`, or renames the existing one on that page. Returns null only when the
  * arguments make no sense (no document id, page below 1).

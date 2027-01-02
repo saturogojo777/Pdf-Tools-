@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '@/App';
 import { TOOLS } from '@/tools/registry';
+import { addBookmark } from '@/lib/bookmarks';
+import { inspectPdf } from '@/engine/inspect';
+import { createSamplePdf } from '@/engine/sample';
+import { clearDocuments, saveDocument } from '@/lib/fileStore';
 
 const renderApp = async (hash = '/') => {
   window.location.hash = hash;
@@ -11,10 +15,11 @@ const renderApp = async (hash = '/') => {
   return view;
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
   document.documentElement.dataset.theme = 'dark';
   window.location.hash = '/';
+  await clearDocuments();
 });
 
 describe('home (approved option C)', () => {
@@ -75,5 +80,28 @@ describe('home (approved option C)', () => {
     await waitFor(() => expect(screen.getByTestId('home-screen')).toBeTruthy());
     await waitFor(() => expect(screen.getByTestId('home-resume-card')).toBeTruthy());
     expect(screen.getByTestId('home-resume-open').textContent).toMatch(/Resume|Open/);
+  });
+
+  it('lists saved bookmarks and opens the document at that page', async () => {
+    const sample = await createSamplePdf('field-notes');
+    const inspected = await inspectPdf(sample.bytes);
+    const meta = await saveDocument({
+      name: 'Thesis draft.pdf',
+      bytes: sample.bytes,
+      pageCount: inspected.pageCount,
+      kind: 'input',
+    });
+    addBookmark(meta.id, 3, 'Method chapter');
+
+    await renderApp('/');
+    await waitFor(() => expect(screen.getByTestId('home-bookmarks')).toBeTruthy(), { timeout: 5000 });
+    expect(screen.getByTestId('home-bookmark-0').textContent).toContain('Method chapter');
+    expect(screen.getByTestId('home-bookmark-0').textContent).toContain('page 3');
+
+    fireEvent.click(screen.getByTestId('home-bookmark-0'));
+    await waitFor(() => expect(screen.getByTestId('reader-screen')).toBeTruthy(), { timeout: 8000 });
+    await waitFor(() =>
+      expect(screen.getByTestId('reader-page-badge').textContent).toMatch(/^3 \/ \d+$/),
+    );
   });
 });

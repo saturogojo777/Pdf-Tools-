@@ -6,6 +6,7 @@ import { loadPdf } from '@/engine/pdfdoc';
 import { describeError } from '@/engine/errors';
 import { formatBytes, formatDate, pluralize } from '@/lib/format';
 import { captureThumbnail } from '@/lib/thumbStore';
+import { bookmarkCounts } from '@/lib/bookmarks';
 import { useStoredThumb } from '@/hooks/useStoredThumb';
 import { listContainer, listItem } from '@/lib/motion';
 import { useLibrary } from '@/state/library';
@@ -46,6 +47,8 @@ const NEXT_SORT: Record<Sort, Sort> = {
  */
 export function FilesScreen() {
   const { documents, totalBytes, add, remove, loading, readBytes, storage } = useLibrary();
+  // One storage read for the whole list: a per-row read of localStorage would run 20+ times a frame.
+  const markCounts = useMemo(() => bookmarkCounts(documents.map((doc) => doc.id)), [documents]);
   const { navigate } = useRouter();
   const toast = useToast();
   const [filter, setFilter] = useState<'all' | 'outputs'>('all');
@@ -283,6 +286,7 @@ export function FilesScreen() {
                     <LibraryFileRow
                       doc={doc}
                       readBytes={readBytes}
+                      bookmarkCount={markCounts[doc.id] ?? 0}
                       onOpen={() => navigate(`/reader?id=${doc.id}`)}
                       onDelete={() => setPendingDelete(doc.id)}
                     />
@@ -415,6 +419,8 @@ export function FilesScreen() {
 interface LibraryFileRowProps {
   doc: StoredDocumentMeta;
   readBytes: (id: string) => Promise<Uint8Array | null>;
+  /** How many bookmarks the reader left in this document, shown in the meta line. */
+  bookmarkCount: number;
   onOpen: () => void;
   onDelete: () => void;
 }
@@ -424,7 +430,7 @@ interface LibraryFileRowProps {
  * preview. Bytes are read lazily per row and the row falls back to a glyph while
  * loading, so a long library never blocks on rendering.
  */
-function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProps) {
+function LibraryFileRow({ doc, readBytes, bookmarkCount, onOpen, onDelete }: LibraryFileRowProps) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   // Reading 20+ MB out of IndexedDB to draw a 40px preview is what made opening Files feel
   // stuck on big documents; those rows use the persisted thumbnail instead.
@@ -461,7 +467,9 @@ function LibraryFileRow({ doc, readBytes, onOpen, onDelete }: LibraryFileRowProp
       docSize={doc.size}
       bytes={thumbUrl ? null : bytes}
       thumbUrl={thumbUrl}
-      meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}`}
+      meta={`${pluralize(doc.pageCount, 'page')} · ${formatBytes(doc.size)} · ${formatDate(doc.createdAt)}${
+        bookmarkCount > 0 ? ` · ${pluralize(bookmarkCount, 'bookmark')}` : ''
+      }`}
       icon={doc.kind === 'output' ? 'sparkles' : 'page'}
       badge={
         doc.kind === 'output' ? (

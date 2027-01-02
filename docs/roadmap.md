@@ -79,8 +79,11 @@ backlog below, in the order that buys the most for the effort:
 5. ~~**B5 part two — creating form fields in a PDF that has none (M).**~~ **Shipped in 1.11.0:** tap the
    page to drop a text box, checkbox or dropdown, name it, and the saved file carries real AcroForm
    fields (existing ones untouched).
-6. **B4 — certificate signing (L).** Still deliberately blocked: it needs the user's own certificate
-   and a licence-verified library; `@signpdf` has not been verified.
+6. **B4 — certificate signing (L).** Still deliberately blocked, now by an explicit product decision:
+   the user chose to defer it. It needs either their own `.p12` (CA-issued, Adobe-trusted) or a
+   self-signed certificate generated on the device (free, but "not trusted" in Adobe), plus a
+   licence-verified PAdES library. The signing screen keeps saying it is a visible stamp, and the
+   emulator job now proves that flow, so nothing here is pretending to be a certificate signature.
 
 ---
 

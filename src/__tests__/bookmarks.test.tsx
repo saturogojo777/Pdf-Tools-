@@ -10,8 +10,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
  * find it again in the sheet, jump with one tap, delete it, and still be there after the app restarts.
  */
 
-const { addBookmark, listBookmarks, removeBookmark, clearBookmarks, countBookmarks, bookmarkFor } =
-  await import('@/lib/bookmarks');
+const {
+  addBookmark,
+  listBookmarks,
+  removeBookmark,
+  clearBookmarks,
+  countBookmarks,
+  bookmarkFor,
+  listAllBookmarks,
+  bookmarkCounts,
+} = await import('@/lib/bookmarks');
 const { App } = await import('@/App');
 const { inspectPdf } = await import('@/engine/inspect');
 const { createSamplePdf } = await import('@/engine/sample');
@@ -93,6 +101,19 @@ describe('bookmark store', () => {
     expect(list).toHaveLength(60);
     expect(list.some((entry) => entry.page === 65)).toBe(true);
     expect(list.some((entry) => entry.page === 1)).toBe(false);
+  });
+
+  it('lists every document\'s marks newest first and counts them in one read', () => {
+    addBookmark('doc-a', 2, 'A two');
+    addBookmark('doc-b', 7, 'B seven');
+    addBookmark('doc-a', 5, 'A five');
+
+    const all = listAllBookmarks();
+    expect(all).toHaveLength(3);
+    expect(all.every((entry) => typeof entry.docId === 'string' && entry.docId.length > 0)).toBe(true);
+    expect(all[0]?.label).toBe('A five');
+
+    expect(bookmarkCounts(['doc-a', 'doc-b', 'doc-empty'])).toEqual({ 'doc-a': 2, 'doc-b': 1 });
   });
 
   it('removes one bookmark, clears one document, and survives corrupt storage', () => {

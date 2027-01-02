@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '@/App';
 import { createSamplePdf } from '@/engine/sample';
 import { clearDocuments, saveDocument } from '@/lib/fileStore';
+import { addBookmark } from '@/lib/bookmarks';
 
 const seed = async () => {
   const sample = await createSamplePdf('field-notes');
@@ -92,5 +93,26 @@ describe('files library (approved option I)', () => {
     await waitFor(() => expect(screen.getByTestId('file-delete-sheet')).toBeTruthy());
     fireEvent.click(screen.getByTestId('file-delete-confirm'));
     await waitFor(() => expect(screen.queryByLabelText(row('Zebra Export.pdf'))).toBeNull(), { timeout: 5000 });
+  });
+
+  it('shows how many bookmarks a document carries', async () => {
+    const sample = await createSamplePdf('field-notes');
+    const meta = await saveDocument({
+      name: 'Marked Notes.pdf',
+      bytes: sample.bytes,
+      pageCount: 2,
+      kind: 'input',
+    });
+    await saveDocument({ name: 'Plain Export.pdf', bytes: sample.bytes, pageCount: 1, kind: 'output' });
+    addBookmark(meta.id, 1, 'Intro');
+    addBookmark(meta.id, 2, 'Summary');
+
+    await renderFiles();
+    await waitFor(() => expect(screen.getByLabelText(row('Marked Notes.pdf'))).toBeTruthy(), {
+      timeout: 5000,
+    });
+    expect(screen.getByLabelText(row('Marked Notes.pdf')).textContent).toContain('2 bookmarks');
+    // A document with no marks says nothing about them.
+    expect(screen.getByLabelText(row('Plain Export.pdf')).textContent).not.toContain('bookmark');
   });
 });
