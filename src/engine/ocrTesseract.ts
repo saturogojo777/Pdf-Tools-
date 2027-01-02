@@ -189,29 +189,28 @@ async function getLaneWorker(key: string, index: number): Promise<Tesseract.Work
 }
 
 /** Recognises one already-rasterised page on a free lane. */
-export async function recogniseWithTesseract(
+/** Raised when a recognition outlived its watchdog: the worker is wedged, not slow. */
+class OcrWatchdogError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OcrWatchdogError';
+  }
+}
+
+async function runOnLane(
+  key: string,
+  index: number,
   page: OcrPageImage,
-  languages: OcrLang[],
-  onPageProgress: (fraction: number, label?: string) => void,
 ): Promise<OcrPageText> {
-  const key = languages.join('+');
-  // Fail in a sentence if the model is not in this build, instead of hanging inside the worker.
-  await assertOcrLanguagesAvailable(languages);
-  const index = await acquireLane(key);
-  const lane = lanesFor(key)[index];
-  if (lane) lane.sink = onPageProgress;
+  const worker = await getLaneWorker(key, index);
+  // A watchdog, not a timeout tuned for speed: tesseract.js never settles its promise when the WASM
+  // worker wedges, so without this the screen would sit on "reading text" forever. The budget scales
+  // with the pixels the engine has to read.
+  const megapixels = (page.width * page.height) / 1_000_000;
+  const budgetMs = Math.max(120_000, Math.round(megapixels * 45_000));
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  traceOcr('engine call', `${megapixels.toFixed(1)} MPix, budget ${Math.round(budgetMs / 1000)}s`);
   try {
-    const worker = await getLaneWorker(key, index);
-    // No setParameters call here on purpose: tessedit_do_invert is an init-only variable, and asking
-    // for it after the engine booted wedged the worker on a real device (the promise never settled).
-    // The rasteriser already paints black on white paper, so there is nothing to invert anyway.
-    // A watchdog, not a timeout tuned for speed: tesseract.js never settles its promise when the
-    // WASM worker dies, so without this the screen would sit on "reading text" forever. The budget
-    // scales with the pixels the engine has to read.
-    const megapixels = (page.width * page.height) / 1_000_000;
-    const budgetMs = Math.max(120_000, Math.round(megapixels * 45_000));
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
-    traceOcr('engine call', `${megapixels.toFixed(1)} MPix, budget ${Math.round(budgetMs / 1000)}s`);
     const { data } = await Promise.race([
       worker.recognize(page.image as Parameters<Tesseract.Worker['recognize']>[0], {}, {
         text: true,
@@ -220,26 +219,51 @@ export async function recogniseWithTesseract(
       new Promise<never>((_, reject) => {
         watchdog = setTimeout(() => {
           traceOcr('watchdog', `${budgetMs} ms for ${megapixels.toFixed(1)} MPix`);
-          reject(new Error('the text engine stopped responding'));
+          reject(new OcrWatchdogError('the text engine stopped responding'));
         }, budgetMs);
       }),
-    ]).finally(() => {
-      if (watchdog) clearTimeout(watchdog);
-    });
+    ]);
     traceOcr('engine returned', `${typeof data.text === 'string' ? data.text.length : 0} chars`);
     return {
       text: typeof data.text === 'string' ? data.text : '',
       confidence: typeof data.confidence === 'number' ? data.confidence : 0,
       lines: linesFromBlocks(data.blocks),
     };
-  } catch (error) {
-    // Whatever went wrong, this worker cannot be trusted with the next page: a wedged WASM call
-    // never answers again, and reusing it is how one bad page turned into a dead screen.
-    dropLaneWorker(key, index);
-    if (error instanceof PdfToolError) throw error;
-    // A terminated worker is a cancel, not a failure: let the orchestrator decide using the signal.
-    throw new PdfToolError('OCR_FAILED', error instanceof Error ? error.message : String(error));
   } finally {
-    releaseLane(key, index);
+    if (watchdog) clearTimeout(watchdog);
   }
+}
+
+export async function recogniseWithTesseract(
+  page: OcrPageImage,
+  languages: OcrLang[],
+  onPageProgress: (fraction: number, label?: string) => void,
+): Promise<OcrPageText> {
+  const key = languages.join('+');
+  // Fail in a sentence if the model is not in this build, instead of hanging inside the worker.
+  await assertOcrLanguagesAvailable(languages);
+
+  // One retry, and only after a watchdog: on the device harness the first recognition of a session
+  // sometimes wedged on a freshly created worker while the very next attempt on a new worker finished
+  // the same page in about a second. A wedged worker is thrown away, never reused.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const index = await acquireLane(key);
+    const lane = lanesFor(key)[index];
+    if (lane) lane.sink = onPageProgress;
+    try {
+      return await runOnLane(key, index, page);
+    } catch (error) {
+      dropLaneWorker(key, index);
+      if (error instanceof OcrWatchdogError && attempt === 0) {
+        traceOcr('retry after watchdog', `${key} lane ${index}`);
+        continue;
+      }
+      if (error instanceof PdfToolError) throw error;
+      // A terminated worker is a cancel, not a failure: let the orchestrator decide using the signal.
+      throw new PdfToolError('OCR_FAILED', error instanceof Error ? error.message : String(error));
+    } finally {
+      releaseLane(key, index);
+    }
+  }
+  throw new PdfToolError('OCR_FAILED', 'the text engine did not answer');
 }

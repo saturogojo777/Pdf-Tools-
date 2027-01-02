@@ -526,22 +526,95 @@ const ocrSpeedScenario = (qualityId) => `(async () => {
  */
 async function measureOcr(evaluate, qualityId, annotate, failures) {
   const state = await runScenario(evaluate, ocrSpeedScenario(qualityId), 420000, `OCR ${qualityId}`);
-  if (!state) return;
+  if (!state) return 'blocked';
   if (typeof state.secondsPerPage === 'number' && state.secondsPerPage > 0) {
     annotate('notice', `OCR measured on device (${qualityId})`, `${state.measured} — one A4 page, real engine`);
-  } else if (state.failed) {
+    return 'measured';
+  }
+  if (state.failed) {
     // The engine said why, which is more useful than a red build: keep the message and move on.
     annotate('warning', `OCR ${qualityId} failed on device`, String(state.error ?? '').slice(0, 180));
-  } else {
-    const trail = Array.isArray(state.trail) ? state.trail.slice(-3).join(' → ') : '';
-    annotate('warning', `OCR ${qualityId} skipped`, trail || 'no measurement');
+    return 'failed';
   }
+  return 'blocked';
+}
+
+/**
+ * Reads the stages the app recorded and turns them into the measurement itself.
+ *
+ * The result sheet is the nice path, but on this emulator the WebView often stops answering while
+ * tesseract works, and the trace is what survives. A completed page in the trace is real work: the
+ * engine call and the whole page are timed from the app's own clock.
+ */
+async function measureOcrFromTrace(evaluate, annotate) {
+  const answer = await evaluate(
+    `(() => {
+      try {
+        return localStorage.getItem('pf.ocr.trace') || '[]';
+      } catch (error) {
+        return '[]';
+      }
+    })()`,
+    30000,
+  );
+  const raw = answer?.result?.result?.value;
+  if (typeof raw !== 'string') return null;
+  let entries;
+  try {
+    entries = JSON.parse(raw);
+  } catch (error) {
+    return null;
+  }
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+
+  // Split the recorded stages into runs, then keep the last run that actually finished a page.
+  const runs = [];
+  let current = null;
+  for (const entry of entries) {
+    if (entry.stage === 'run begin') {
+      current = { dpi: Number((entry.detail || '').match(/(\d+) dpi/)?.[1] ?? 0), entries: [entry] };
+      runs.push(current);
+    } else if (current) {
+      current.entries.push(entry);
+    }
+  }
+  const finished = runs.filter((run) =>
+    run.entries.some((entry) => entry.stage === 'recognize done') &&
+    run.entries.some((entry) => entry.stage === 'engine returned'),
+  );
+  if (finished.length === 0) {
+    const last = runs[runs.length - 1];
+    const stages = last ? last.entries.map((entry) => entry.stage).join(' → ') : 'no run recorded';
+    annotate('warning', 'OCR device run did not finish a page', stages.slice(0, 400));
+    return null;
+  }
+
+  const run = finished[finished.length - 1];
+  const at = (stage) => run.entries.find((entry) => entry.stage === stage)?.at ?? null;
+  const renderStart = at('render start');
+  const engineCall = at('engine call');
+  const engineReturned = at('engine returned');
+  const done = at('recognize done');
+  const seconds = (from, to) => (from && to ? ((to - from) / 1000).toFixed(1) : '?');
+  const summary =
+    `${run.dpi} dpi — ${seconds(engineCall, engineReturned)} s inside the engine, ` +
+    `${seconds(renderStart, done)} s for the whole page (render → text layer), one A4 page`;
+  annotate('notice', 'OCR measured on device', summary.slice(0, 400));
+  return { dpi: run.dpi, engineSeconds: seconds(engineCall, engineReturned), pageSeconds: seconds(renderStart, done) };
 }
 
 async function runScenario(evaluate, expression, timeoutMs, title) {
   const response = await evaluate(expression, timeoutMs);
   const raw = response?.result?.result?.value;
   if (typeof raw !== 'string') {
+    // A thrown exception and a silent page look identical from here, and guessing wrong cost six CI
+    // cycles: print what CDP actually saw.
+    const thrown = response?.result?.exceptionDetails;
+    if (thrown) {
+      const text = thrown.exception?.description || thrown.exception?.value || thrown.text || 'exception';
+      annotate('warning', `${title} threw on device`, String(text).replace(/\s+/g, ' ').slice(0, 300));
+      return null;
+    }
     annotate('warning', `${title} skipped`, `no CDP answer: ${JSON.stringify(response?.error ?? {}).slice(0, 200)}`);
     return null;
   }
@@ -759,8 +832,14 @@ async function main() {
   }
 
   // OCR: the measured cost per page on this device, fast first, then the default resolution.
-  await measureOcr(evaluate, 'fast', annotate, failures);
-  await measureOcr(evaluate, 'balanced', annotate, failures);
+  const fastOutcome = await measureOcr(evaluate, 'fast', annotate, failures);
+  const balancedOutcome = await measureOcr(evaluate, 'balanced', annotate, failures);
+  if (fastOutcome !== 'measured' || balancedOutcome !== 'measured') {
+    const fromTrace = await measureOcrFromTrace(evaluate, annotate);
+    if (!fromTrace && fastOutcome === 'blocked' && balancedOutcome === 'blocked') {
+      annotate('warning', 'OCR speed not measured', 'neither attempt answered and the trace shows no finished page');
+    }
+  }
 
   // Sign & Annotate: real ink, real apply, and the honest certificate note on screen.
   const signState = await runScenario(evaluate, SIGN_SCENARIO, 150000, 'Signing');
@@ -770,25 +849,6 @@ async function main() {
     } else {
       failures.push(`signing: applied=${signState.applied} labelled=${signState.labelled}`);
     }
-  }
-
-  // The OCR trace, read when the WebView is answering again: if the engine wedged, this says where.
-  const traceAnswer = await evaluate(
-    `(() => {
-      try {
-        const entries = JSON.parse(localStorage.getItem('pf.ocr.trace') || '[]');
-        if (!entries.length) return 'no trace';
-        const first = entries[0].at;
-        return entries.slice(-16).map((e) => '+' + ((e.at - first) / 1000).toFixed(1) + 's ' + e.stage + (e.detail ? ' ' + e.detail : '')).join(' · ');
-      } catch (error) {
-        return 'trace unreadable';
-      }
-    })()`,
-    30000,
-  );
-  const traceText = traceAnswer?.result?.result?.value;
-  if (typeof traceText === 'string' && traceText !== 'no trace') {
-    annotate('notice', 'OCR trace on device', traceText.slice(0, 1400));
   }
 
   // B5 part two: build a form out of a flat PDF, on the device.
